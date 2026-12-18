@@ -121,8 +121,8 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | GET | `/api/board?from=&to=` | 배정표 조회. 호실과 점검 상태, 기간 내 방 사용 기록, 미배정 예약, 풀 수 없는 예약, 경고 |
-| PUT | `/api/reservations/{id}/assignment` | 배정 또는 호실 이동. 요청에 `roomId`, `version` |
-| DELETE | `/api/reservations/{id}/assignment` | 배정 해제. 요청에 `version` |
+| PUT | `/api/reservations/{id}/assignment` | 배정 또는 호실 이동. 본문에 `roomId`, `version`. 응답에 `reservationId`, `roomId`, 올라간 `version` |
+| DELETE | `/api/reservations/{id}/assignment?version=` | 배정 해제. 응답은 PUT과 같고 `roomId`가 null |
 | POST | `/api/room-types/{id}/reassignment-plans` | 다시 배정 안 계산 |
 | POST | `/api/room-types/{id}/reassignments` | 다시 배정 안 적용. 전부 성공하거나 전부 실패 |
 | POST | `/api/room-blocks` | 판매 중지 등록. 응답에 해제된 예약 목록 |
@@ -140,12 +140,16 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 
 ### 오류
 
+오류 응답은 `{"code", "message"}`이고, `VERSION_CONFLICT`일 때만 `current`에 현재 배정을 담는다([결정 0001](decisions/0001-assignment-api.md)).
+
 | HTTP | 코드 | 상황 |
 | --- | --- | --- |
+| 404 | `RESERVATION_NOT_FOUND`, `ROOM_NOT_FOUND` | 없는 예약이나 호실이다. |
 | 409 | `VERSION_CONFLICT` | 다른 운영자가 이 예약의 배정을 먼저 바꿨다. 응답에 현재 배정을 담는다. |
-| 409 | `ROOM_OCCUPIED` | 그 호실·날짜에 이미 다른 방 사용 기록이 있다. |
+| 409 | `ROOM_OCCUPIED` | 그 호실·날짜에 이미 다른 방 사용 기록이 있다. 같은 자리를 두고 동시에 다투다 진 경우도 포함한다. |
 | 422 | `ASSIGNMENT_PINNED` | 고정 배정을 옮기거나 해제하려 했다. 또는 체크인한 손님이 있는 기간에 판매 중지를 등록하려 했다. |
 | 422 | `ROOM_TYPE_MISMATCH` | 예약과 다른 타입의 호실에 배정하려 했다. |
+| 422 | `REQUESTED_ROOM_MISMATCH` | 요청 호실이 있는 예약을 다른 호실에 배정하려 했다. |
 | 422 | `RESERVATION_NOT_ASSIGNABLE` | 취소된 예약을 배정하려 했다. |
 | 422 | `PAST_DATE` | 오늘 이전 날짜의 배정을 바꾸려 했다. |
 | 422 | `ROOM_BLOCK_OVERLAP` | 같은 호실에 기간이 겹치는 판매 중지를 등록하려 했다. |
@@ -233,7 +237,7 @@ PRD의 성공 기준을 아래 테스트로 확인한다.
 꼭 만든다
 
 - [x] 1. 구현 환경과 데이터 모델: `backend/`, `frontend/` 뼈대, `docker-compose.yml`, 테이블과 유니크 제약, 시드 데이터(호실 150개, 객실 타입 4개, 예약 수백 건, 단편화와 고정 배정 상황 포함)
-- [ ] 2. 배정, 호실 이동, 배정 해제 API와 동시성 테스트 (R2, R3, R4)
+- [x] 2. 배정, 호실 이동, 배정 해제 API와 동시성 테스트 (R2, R3, R4)
 - [ ] 3. 시연용 새 예약과 취소 API
 - [ ] 4. 배정표 조회와 화면, 새로고침 버튼 (R1)
 - [ ] 5. 끌어서 배정과 충돌 팝업 (R2, R3, R4)
@@ -256,7 +260,7 @@ PRD의 성공 기준을 아래 테스트로 확인한다.
 - 다른 운영자의 변경을 30초 안에 반영하는 방법. 폴링, SSE, WebSocket 중 무엇을 쓸지.
 - 호실 150개, 14일 배정표에서 가상 스크롤이 필요한가. 측정해 보고 정한다.
 - 드래그 중 놓을 수 있는지를 화면에서 어디까지 미리 판단할까.
-- API 경로와 요청·응답 필드의 세부 형태.
+- API 경로와 요청·응답 필드의 세부 형태. 배정 API와 오류 응답 형식은 [결정 0001](decisions/0001-assignment-api.md)에서 정했다.
 
 ## 9. 확장
 
