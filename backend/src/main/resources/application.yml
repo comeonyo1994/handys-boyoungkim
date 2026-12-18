@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: room-assignment
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/room_assignment}
+    username: ${DB_USERNAME:room_assignment}
+    password: ${DB_PASSWORD:room_assignment}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # 스키마는 Flyway 마이그레이션으로만 바꾼다.
+      ddl-auto: validate
