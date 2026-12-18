@@ -24,4 +24,7 @@ class Reservation(
     val id: Long = 0
 
     fun stayDates(): List<LocalDate> = checkIn.datesUntil(checkOut).toList()
+
+    /** 배정돼 있다면 옮기거나 해제할 수 없는 예약이다. */
+    fun isPinned(): Boolean = status == ReservationStatus.CHECKED_IN || requestedRoomId != null
 }

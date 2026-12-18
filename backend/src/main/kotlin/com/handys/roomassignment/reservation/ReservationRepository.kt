@@ -1,5 +1,15 @@
 package com.handys.roomassignment.reservation
 
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
+import org.springframework.data.jpa.repository.Query
 
-interface ReservationRepository : JpaRepository<Reservation, Long>
+interface ReservationRepository : JpaRepository<Reservation, Long> {
+    /** 읽은 버전과 같을 때만 1 올린다. 0을 돌려주면 다른 사람이 먼저 바꾼 것이다. */
+    @Modifying
+    @Query(
+        "update Reservation r set r.assignmentVersion = r.assignmentVersion + 1 " +
+            "where r.id = :id and r.assignmentVersion = :version",
+    )
+    fun increaseAssignmentVersion(id: Long, version: Long): Int
+}
