@@ -232,7 +232,7 @@ PRD의 성공 기준을 아래 테스트로 확인한다.
 
 꼭 만든다
 
-- [ ] 1. 구현 환경과 데이터 모델: `backend/`, `frontend/` 뼈대, `docker-compose.yml`, 테이블과 유니크 제약, 시드 데이터(호실 150개, 객실 타입 4개, 예약 수백 건, 단편화와 고정 배정 상황 포함)
+- [x] 1. 구현 환경과 데이터 모델: `backend/`, `frontend/` 뼈대, `docker-compose.yml`, 테이블과 유니크 제약, 시드 데이터(호실 150개, 객실 타입 4개, 예약 수백 건, 단편화와 고정 배정 상황 포함)
 - [ ] 2. 배정, 호실 이동, 배정 해제 API와 동시성 테스트 (R2, R3, R4)
 - [ ] 3. 시연용 새 예약과 취소 API
 - [ ] 4. 배정표 조회와 화면, 새로고침 버튼 (R1)
@@ -282,10 +282,10 @@ handys-boyoungkim/
   docker-compose.yml  MySQL, 백엔드, 프론트엔드를 한 번에 실행
 ```
 
-- 백엔드: Java 21, Kotlin, Spring Boot 3
-- 프론트엔드: Next.js
-- 데이터베이스: MySQL 8
-- 정확한 버전은 1단계에서 그 시점의 최신 안정 버전을 확인해 이 문서에 적는다.
+- 백엔드: Java 21, Kotlin 2.4.21, Spring Boot 4.2.1, Gradle 9.9.4
+- 프론트엔드: Next.js 16.5.3, React 19.3.1, Node 22
+- 데이터베이스: MySQL 8.4
+- 스키마는 Flyway 마이그레이션(`backend/src/main/resources/db/migration/`)으로만 바꾼다.
 
 `docker compose up` 한 번으로 MySQL, 백엔드, 프론트엔드가 모두 뜨고 시드 데이터가 들어가게 한다. 처음 보는 사람이 Docker 외에 아무것도 설치하지 않고 바로 실행해 볼 수 있어야 한다.
 
