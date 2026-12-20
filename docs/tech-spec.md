@@ -120,7 +120,7 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | `/api/board?from=&to=` | 배정표 조회. 호실과 점검 상태, 기간 내 방 사용 기록, 미배정 예약, 풀 수 없는 예약, 경고 |
+| GET | `/api/board?from=&to=` | 배정표 조회. `from` 포함, `to` 미포함이고 생략하면 오늘부터 14일, 최대 31일([결정 0003](decisions/0003-board-api.md)). 응답에 객실 타입, 호실과 점검 상태, 기간에 걸친 배정 막대(`pinned`, `version` 포함)와 판매 중지, 미배정 예약. 풀 수 없는 예약은 6단계, 경고는 R8에서 더한다 |
 | PUT | `/api/reservations/{id}/assignment` | 배정 또는 호실 이동. 본문에 `roomId`, `version`. 응답에 `reservationId`, `roomId`, 올라간 `version` |
 | DELETE | `/api/reservations/{id}/assignment?version=` | 배정 해제. 응답은 PUT과 같고 `roomId`가 null |
 | POST | `/api/room-types/{id}/reassignment-plans` | 다시 배정 안 계산 |
@@ -156,6 +156,7 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 | 422 | `RESERVATION_CHECKED_IN` | 체크인한 예약을 취소하려 했다. |
 | 422 | `RESERVATION_ALREADY_CANCELLED` | 이미 취소된 예약을 취소하려 했다. |
 | 422 | `INVALID_RESERVATION` | 손님 이름이 비었거나 체크아웃이 체크인보다 뒤가 아닌 예약을 만들려 했다. |
+| 422 | `INVALID_PERIOD` | 배정표 조회 기간의 끝이 시작보다 뒤가 아니거나 31일을 넘는다. |
 
 409는 다른 사람의 변경과 부딪힌 경우라 최신 상태를 보고 다시 시도하면 된다. 422는 정책상 안 되는 경우라 다시 시도해도 같다.
 
@@ -241,7 +242,7 @@ PRD의 성공 기준을 아래 테스트로 확인한다.
 - [x] 1. 구현 환경과 데이터 모델: `backend/`, `frontend/` 뼈대, `docker-compose.yml`, 테이블과 유니크 제약, 시드 데이터(호실 150개, 객실 타입 4개, 예약 수백 건, 단편화와 고정 배정 상황 포함)
 - [x] 2. 배정, 호실 이동, 배정 해제 API와 동시성 테스트 (R2, R3, R4)
 - [x] 3. 시연용 새 예약과 취소 API
-- [ ] 4. 배정표 조회와 화면, 새로고침 버튼 (R1)
+- [x] 4. 배정표 조회와 화면, 새로고침 버튼 (R1)
 - [ ] 5. 끌어서 배정과 충돌 팝업 (R2, R3, R4)
 - [ ] 6. 다시 배정 계산과 적용, 풀 수 없는 예약 (R5, R6)
 - [ ] 7. 판매 중지 (R7)
@@ -262,7 +263,7 @@ PRD의 성공 기준을 아래 테스트로 확인한다.
 - 다른 운영자의 변경을 30초 안에 반영하는 방법. 폴링, SSE, WebSocket 중 무엇을 쓸지.
 - 호실 150개, 14일 배정표에서 가상 스크롤이 필요한가. 측정해 보고 정한다.
 - 드래그 중 놓을 수 있는지를 화면에서 어디까지 미리 판단할까.
-- API 경로와 요청·응답 필드의 세부 형태. 배정 API와 오류 응답 형식은 [결정 0001](decisions/0001-assignment-api.md), 시연용 새 예약과 취소 API는 [결정 0002](decisions/0002-reservation-demo-api.md)에서 정했다.
+- API 경로와 요청·응답 필드의 세부 형태. 배정 API와 오류 응답 형식은 [결정 0001](decisions/0001-assignment-api.md), 시연용 새 예약과 취소 API는 [결정 0002](decisions/0002-reservation-demo-api.md), 배정표 조회 API와 `/api` 중계는 [결정 0003](decisions/0003-board-api.md)에서 정했다.
 
 ## 9. 확장
 

@@ -1,0 +1,55 @@
+.row {
+  display: grid;
+  grid-template-columns: var(--room-column-width) repeat(var(--day-count), var(--day-width));
+  grid-template-rows: var(--row-height);
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.roomCell {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  grid-row: 1;
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 8px 0 12px;
+  border-right: 1px solid #d1d5db;
+  background: #fff;
+}
+
+.number {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.housekeeping {
+  font-size: 11px;
+}
+
+.DIRTY {
+  color: #b91c1c;
+}
+
+.CLEANING {
+  color: #b45309;
+}
+
+.INSPECTED {
+  color: #9ca3af;
+}
+
+.dayCell {
+  grid-row: 1;
+  border-right: 1px solid #f3f4f6;
+}
+
+.past {
+  background: #f3f4f6;
+}
+
+.today {
+  background: #fefce8;
+}

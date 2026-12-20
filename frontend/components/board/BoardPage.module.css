@@ -1,0 +1,18 @@
+.page {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
+  color: #111827;
+  background: #f9fafb;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  min-height: 0;
+}
+
+.placeholder {
+  padding: 24px;
+  color: #6b7280;
+}

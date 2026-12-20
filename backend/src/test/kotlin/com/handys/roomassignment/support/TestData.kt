@@ -8,6 +8,8 @@ import com.handys.roomassignment.reservation.ReservationStatus
 import com.handys.roomassignment.room.HousekeepingStatus
 import com.handys.roomassignment.room.Room
 import com.handys.roomassignment.room.RoomRepository
+import com.handys.roomassignment.roomblock.RoomBlock
+import com.handys.roomassignment.roomblock.RoomBlockRepository
 import com.handys.roomassignment.roomtype.RoomType
 import com.handys.roomassignment.roomtype.RoomTypeRepository
 import org.springframework.boot.test.context.TestComponent
@@ -21,6 +23,7 @@ class TestData(
     private val roomRepository: RoomRepository,
     private val reservationRepository: ReservationRepository,
     private val occupancyRepository: OccupancyRepository,
+    private val roomBlockRepository: RoomBlockRepository,
     private val jdbcTemplate: JdbcTemplate,
 ) {
     fun roomType(name: String = "디럭스"): RoomType = roomTypeRepository.save(RoomType(name))
@@ -39,6 +42,13 @@ class TestData(
 
     fun assign(reservation: Reservation, room: Room) {
         occupancyRepository.saveAll(reservation.stayDates().map { Occupancy.ofReservation(room.id, it, reservation.id) })
+    }
+
+    /** 판매 중지와 그 기간의 방 사용 기록을 함께 넣는다. */
+    fun roomBlock(room: Room, startDate: LocalDate, endDate: LocalDate, reason: String = "고장"): RoomBlock {
+        val roomBlock = roomBlockRepository.save(RoomBlock(room.id, startDate, endDate, reason))
+        occupancyRepository.saveAll(startDate.datesUntil(endDate).toList().map { Occupancy.ofBlock(room.id, it, roomBlock.id) })
+        return roomBlock
     }
 
     fun clear() {

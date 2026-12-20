@@ -17,4 +17,5 @@ enum class ErrorCode(val status: HttpStatus, val message: String) {
     INVALID_RESERVATION(HttpStatus.UNPROCESSABLE_CONTENT, "손님 이름이 있어야 하고 체크아웃은 체크인보다 뒤여야 합니다."),
     RESERVATION_CHECKED_IN(HttpStatus.UNPROCESSABLE_CONTENT, "체크인한 예약은 취소할 수 없습니다."),
     RESERVATION_ALREADY_CANCELLED(HttpStatus.UNPROCESSABLE_CONTENT, "이미 취소된 예약입니다."),
+    INVALID_PERIOD(HttpStatus.UNPROCESSABLE_CONTENT, "기간의 끝은 시작보다 뒤여야 하고 31일을 넘을 수 없습니다."),
 }

@@ -1,7 +1,5 @@
+import BoardPage from "@/components/board/BoardPage";
+
 export default function Home() {
-  return (
-    <main>
-      <h1>객실 배정</h1>
-    </main>
-  );
+  return <BoardPage />;
 }
