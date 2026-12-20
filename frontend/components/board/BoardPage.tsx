@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchBoard, type Board } from "@/lib/api";
+import { fetchBoard, type Board, type ReassignmentPlan } from "@/lib/api";
 import { addDays, buildBoardView, dateRange, EMPTY_ROOM_BARS, formatPeriod, PERIOD_DAYS } from "@/lib/board";
 import { checkDrop, type DraggedReservation, type DropCheck } from "@/lib/dragRules";
 import BoardGrid from "./BoardGrid";
 import ConflictDialog from "./ConflictDialog";
 import Notice from "./Notice";
+import ReassignmentDialog from "./ReassignmentDialog";
 import Toolbar from "./Toolbar";
 import UnassignedList from "./UnassignedList";
 import { useAssignmentChanges } from "./useAssignmentChanges";
@@ -23,6 +24,7 @@ type LoadResult = {
 };
 
 const INITIAL_REQUEST: BoardRequest = { from: null, refreshCount: 0 };
+const NO_RESERVATION_IDS: ReadonlySet<number> = new Set();
 
 export default function BoardPage() {
   const [request, setRequest] = useState<BoardRequest>(INITIAL_REQUEST);
@@ -31,6 +33,8 @@ export default function BoardPage() {
   const [dragging, setDragging] = useState<DraggedReservation | null>(null);
   // 놓기 처리에서 바로 읽으려고 상태와 같이 둔다. 콜백을 바꾸지 않아야 RoomRow가 다시 그려지지 않는다.
   const draggingRef = useRef<DraggedReservation | null>(null);
+  const [reassignmentOpen, setReassignmentOpen] = useState(false);
+  const [reassignmentPlan, setReassignmentPlan] = useState<ReassignmentPlan | null>(null);
 
   const updateBoard = useCallback((change: (board: Board) => Board) => {
     setResult((previous) => (previous.board ? { ...previous, board: change(previous.board) } : previous));
@@ -123,6 +127,27 @@ export default function BoardPage() {
     if (reservation && reservation.currentRoomId !== null) void saveAssignment(reservation, null);
   }, [endDrag, saveAssignment]);
 
+  // 팝업이 열려 있는 동안 옮길 막대와 새로 배정될 카드를 강조한다.
+  const highlightedReservationIds = useMemo(
+    () =>
+      reassignmentOpen && reassignmentPlan
+        ? new Set(reassignmentPlan.moves.map((move) => move.reservationId))
+        : NO_RESERVATION_IDS,
+    [reassignmentOpen, reassignmentPlan],
+  );
+  const closeReassignment = useCallback(() => {
+    setReassignmentOpen(false);
+    setReassignmentPlan(null);
+  }, []);
+  const finishReassignment = useCallback(
+    (movedCount: number) => {
+      closeReassignment();
+      showNotice(`${movedCount}건 옮겼습니다.`, "success");
+      refresh();
+    },
+    [closeReassignment, showNotice, refresh],
+  );
+
   const moveDays = (days: number) => {
     if (shownFrom) setRequest((previous) => ({ ...previous, from: addDays(shownFrom, days) }));
   };
@@ -149,8 +174,24 @@ export default function BoardPage() {
         onSelectDate={selectDate}
         onChangeRoomType={setRoomTypeId}
         onRefresh={refresh}
+        onOpenReassignment={() => setReassignmentOpen(true)}
       />
-      {notice && <Notice key={notice.id} message={notice.message} onClose={dismissNotice} />}
+      {notice && <Notice key={notice.id} message={notice.message} tone={notice.tone} onClose={dismissNotice} />}
+      {reassignmentOpen && board && board.roomTypes.length > 0 && (
+        <ReassignmentDialog
+          roomTypes={board.roomTypes}
+          initialRoomTypeId={roomTypeId ?? board.roomTypes[0].id}
+          from={board.from}
+          to={board.to}
+          today={board.today}
+          rooms={board.rooms}
+          onPlanChange={setReassignmentPlan}
+          onApplied={finishReassignment}
+          onOutdated={refresh}
+          onError={showNotice}
+          onClose={closeReassignment}
+        />
+      )}
       {conflict && (
         <ConflictDialog
           guestName={conflict.reservation.guestName}
@@ -165,8 +206,12 @@ export default function BoardPage() {
           <UnassignedList
             groups={view.unassignedGroups}
             count={view.unassignedCount}
+            unsolvableGroups={view.unsolvableGroups}
+            unsolvableCount={view.unsolvableCount}
+            unsolvableReasonById={view.unsolvableReasonById}
             today={board.today}
             savingReservationIds={savingReservationIds}
+            highlightedReservationIds={highlightedReservationIds}
             acceptsUnassignDrop={dragging !== null && dragging.currentRoomId !== null}
             onDragStartReservation={startDrag}
             onDragEnd={endDrag}
@@ -178,6 +223,7 @@ export default function BoardPage() {
             dates={dates}
             dropChecks={dropChecks}
             savingReservationIds={savingReservationIds}
+            highlightedReservationIds={highlightedReservationIds}
             onDragStartReservation={startDrag}
             onDragEnd={endDrag}
             onDropOnRoom={dropOnRoom}

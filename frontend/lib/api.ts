@@ -44,6 +44,12 @@ export type UnassignedReservation = {
   version: number;
 };
 
+/** 다시 배정해도 넣을 호실이 없는 이유. */
+export type UnsolvableReason = "NOT_ENOUGH_ROOMS" | "PINNED_CONFLICT";
+
+/** 모두 unassignedReservations에도 있는 예약이다. */
+export type BoardUnsolvableReservation = { reservationId: number; reason: UnsolvableReason };
+
 /** from은 포함하고 to는 포함하지 않는다. */
 export type Board = {
   from: string;
@@ -54,6 +60,37 @@ export type Board = {
   assignments: BoardAssignment[];
   roomBlocks: BoardRoomBlock[];
   unassignedReservations: UnassignedReservation[];
+  unsolvableReservations: BoardUnsolvableReservation[];
+};
+
+/** fromRoomId가 null이면 미배정 예약을 새로 배정하는 것이다. */
+export type ReassignmentMove = {
+  reservationId: number;
+  guestName: string;
+  checkIn: string;
+  checkOut: string;
+  fromRoomId: number | null;
+  toRoomId: number;
+};
+
+export type PlanUnsolvableReservation = {
+  reservationId: number;
+  guestName: string;
+  checkIn: string;
+  checkOut: string;
+  reason: UnsolvableReason;
+};
+
+export type ReservationVersion = { reservationId: number; version: number };
+
+/** 다시 배정 안. reservationVersions는 대상 예약 전부의 버전이며 적용할 때 그대로 돌려보낸다. */
+export type ReassignmentPlan = {
+  roomTypeId: number;
+  from: string;
+  to: string;
+  moves: ReassignmentMove[];
+  unsolvableReservations: PlanUnsolvableReservation[];
+  reservationVersions: ReservationVersion[];
 };
 
 /** 배정, 호실 이동, 배정 해제의 응답. 해제했거나 미배정이면 roomId가 null이다. */
@@ -110,4 +147,25 @@ export function assignReservation(reservationId: number, roomId: number, version
 export function unassignReservation(reservationId: number, version: number): Promise<AssignmentResult> {
   const query = new URLSearchParams({ version: String(version) });
   return requestJson<AssignmentResult>(`/api/reservations/${reservationId}/assignment?${query}`, { method: "DELETE" });
+}
+
+/** from 포함, to 미포함 기간의 다시 배정 안을 계산한다. 서버에 저장하지 않는다. */
+export function fetchReassignmentPlan(roomTypeId: number, from: string, to: string): Promise<ReassignmentPlan> {
+  return requestJson<ReassignmentPlan>(`/api/room-types/${roomTypeId}/reassignment-plans`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to }),
+  });
+}
+
+/** 안 전체를 한꺼번에 적용한다. 그사이 대상 예약이 바뀌었으면 PLAN_OUTDATED(409)로 거절된다. */
+export function applyReassignment(plan: ReassignmentPlan): Promise<AssignmentResult[]> {
+  return requestJson<AssignmentResult[]>(`/api/room-types/${plan.roomTypeId}/reassignments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      moves: plan.moves.map(({ reservationId, toRoomId }) => ({ reservationId, toRoomId })),
+      reservationVersions: plan.reservationVersions,
+    }),
+  });
 }

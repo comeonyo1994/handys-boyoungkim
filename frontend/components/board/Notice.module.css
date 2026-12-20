@@ -9,12 +9,22 @@
   gap: 12px;
   max-width: min(640px, calc(100vw - 32px));
   padding: 10px 12px 10px 16px;
-  border: 1px solid #fca5a5;
+  border: 1px solid;
   border-radius: 8px;
-  background: #fef2f2;
-  color: #991b1b;
   font-size: 14px;
   box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+}
+
+.error {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.success {
+  border-color: #86efac;
+  background: #f0fdf4;
+  color: #166534;
 }
 
 .close {

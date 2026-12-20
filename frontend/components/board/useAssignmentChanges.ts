@@ -16,7 +16,10 @@ export type AssignmentConflict = {
   current: AssignmentResult | null;
 };
 
-export type NoticeMessage = { id: number; message: string };
+/** error는 저장하지 못한 이유, success는 끝난 작업 안내다. */
+export type NoticeTone = "error" | "success";
+
+export type NoticeMessage = { id: number; message: string; tone: NoticeTone };
 
 /**
  * 배정 변경을 화면에 먼저 반영하고 저장한다. 성공하면 서버 응답으로 확정하고, 실패하면 되돌린다.
@@ -30,8 +33,8 @@ export function useAssignmentChanges(updateBoard: (change: (board: Board) => Boa
   const pendingChangesRef = useRef(new Map<number, TrackedChange>());
   const confirmedChangesRef = useRef(new Map<number, TrackedChange>());
 
-  const showNotice = useCallback((message: string) => {
-    setNotice((previous) => ({ id: (previous?.id ?? 0) + 1, message }));
+  const showNotice = useCallback((message: string, tone: NoticeTone = "error") => {
+    setNotice((previous) => ({ id: (previous?.id ?? 0) + 1, message, tone }));
   }, []);
   const dismissNotice = useCallback(() => setNotice(null), []);
 

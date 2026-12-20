@@ -18,6 +18,7 @@ type ToolbarProps = {
   onSelectDate: (date: string) => void;
   onChangeRoomType: (roomTypeId: number | null) => void;
   onRefresh: () => void;
+  onOpenReassignment: () => void;
 };
 
 export default function Toolbar({
@@ -33,6 +34,7 @@ export default function Toolbar({
   onSelectDate,
   onChangeRoomType,
   onRefresh,
+  onOpenReassignment,
 }: ToolbarProps) {
   return (
     <header className={styles.toolbar}>
@@ -68,6 +70,10 @@ export default function Toolbar({
           ))}
         </select>
       </label>
+
+      <button type="button" onClick={onOpenReassignment} disabled={!from}>
+        다시 배정 제안
+      </button>
 
       <div className={styles.status}>
         {errorMessage && <span className={styles.error}>{errorMessage}</span>}

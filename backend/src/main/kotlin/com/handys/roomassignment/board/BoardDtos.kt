@@ -1,5 +1,6 @@
 package com.handys.roomassignment.board
 
+import com.handys.roomassignment.reassignment.UnsolvableReason
 import com.handys.roomassignment.reservation.ReservationStatus
 import com.handys.roomassignment.room.HousekeepingStatus
 import java.time.LocalDate
@@ -14,6 +15,7 @@ data class BoardResponse(
     val assignments: List<BoardAssignment>,
     val roomBlocks: List<BoardRoomBlock>,
     val unassignedReservations: List<UnassignedReservation>,
+    val unsolvableReservations: List<BoardUnsolvableReservation>,
 )
 
 data class BoardRoomType(
@@ -58,4 +60,10 @@ data class UnassignedReservation(
     val status: ReservationStatus,
     val requestedRoomId: Long?,
     val version: Long,
+)
+
+/** 다시 배정해도 넣을 호실이 없는 예약. 모두 [UnassignedReservation]에도 있다. */
+data class BoardUnsolvableReservation(
+    val reservationId: Long,
+    val reason: UnsolvableReason,
 )

@@ -1,6 +1,8 @@
 package com.handys.roomassignment.reservation
 
+import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import java.time.LocalDate
@@ -33,4 +35,18 @@ interface ReservationRepository : JpaRepository<Reservation, Long> {
             "order by r.checkIn, r.id",
     )
     fun findUnassigned(from: LocalDate, to: LocalDate): List<Reservation>
+
+    /** 취소되지 않았고 [from] 포함, [to] 미포함 기간에 걸친 그 타입의 예약. */
+    @Query(
+        "select r from Reservation r " +
+            "where r.roomTypeId = :roomTypeId " +
+            "and r.status <> com.handys.roomassignment.reservation.ReservationStatus.CANCELLED " +
+            "and r.checkIn < :to and r.checkOut > :from",
+    )
+    fun findOverlapping(roomTypeId: Long, from: LocalDate, to: LocalDate): List<Reservation>
+
+    /** 예약 행을 id 순으로 잠근다(SELECT ... FOR UPDATE). 여러 행을 잠그는 요청끼리 순서가 엇갈리지 않게 한다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Reservation r where r.id in :ids order by r.id")
+    fun findAllByIdForUpdate(ids: Collection<Long>): List<Reservation>
 }

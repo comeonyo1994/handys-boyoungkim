@@ -63,3 +63,10 @@
 .saving {
   opacity: 0.45;
 }
+
+/* 다시 배정 팝업이 열려 있는 동안 옮길 막대. */
+.highlighted {
+  outline: 2px solid #f59e0b;
+  outline-offset: 1px;
+  z-index: 2;
+}

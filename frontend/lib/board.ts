@@ -8,6 +8,7 @@ import type {
   BoardRoomType,
   HousekeepingStatus,
   UnassignedReservation,
+  UnsolvableReason,
 } from "./api";
 
 const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
@@ -19,6 +20,11 @@ export const HOUSEKEEPING_LABELS: Record<HousekeepingStatus, string> = {
   DIRTY: "청소 전",
   CLEANING: "청소 중",
   INSPECTED: "점검 완료",
+};
+
+export const UNSOLVABLE_REASON_LABELS: Record<UnsolvableReason, string> = {
+  NOT_ENOUGH_ROOMS: "호실 부족",
+  PINNED_CONFLICT: "고정 배정과 겹침",
 };
 
 function toUtcTime(date: string): number {
@@ -107,10 +113,14 @@ export type UnassignedGroup = {
   reservations: UnassignedReservation[];
 };
 
+/** 미배정 예약은 풀 수 없는 예약과 나머지로 나눠 담는다. */
 export type BoardView = {
   roomTypeGroups: RoomTypeGroup[];
   unassignedGroups: UnassignedGroup[];
   unassignedCount: number;
+  unsolvableGroups: UnassignedGroup[];
+  unsolvableCount: number;
+  unsolvableReasonById: Map<number, UnsolvableReason>;
   barsByRoomId: Map<number, RoomBars>;
 };
 
@@ -131,13 +141,24 @@ export function buildBoardView(board: Board, roomTypeId: number | null): BoardVi
     }))
     .filter((group) => group.rooms.length > 0);
 
-  const unassignedGroups = shownRoomTypes
-    .map((roomType) => ({
-      roomType,
-      colorIndex: colorIndexByRoomTypeId.get(roomType.id)!,
-      reservations: board.unassignedReservations.filter((reservation) => reservation.roomTypeId === roomType.id),
-    }))
-    .filter((group) => group.reservations.length > 0);
+  const unsolvableReasonById = new Map(
+    board.unsolvableReservations.map((unsolvable) => [unsolvable.reservationId, unsolvable.reason]),
+  );
+  const groupByRoomType = (reservations: UnassignedReservation[]) =>
+    shownRoomTypes
+      .map((roomType) => ({
+        roomType,
+        colorIndex: colorIndexByRoomTypeId.get(roomType.id)!,
+        reservations: reservations.filter((reservation) => reservation.roomTypeId === roomType.id),
+      }))
+      .filter((group) => group.reservations.length > 0);
+  const unassignedGroups = groupByRoomType(
+    board.unassignedReservations.filter((reservation) => !unsolvableReasonById.has(reservation.id)),
+  );
+  const unsolvableGroups = groupByRoomType(
+    board.unassignedReservations.filter((reservation) => unsolvableReasonById.has(reservation.id)),
+  );
+  const countOf = (groups: UnassignedGroup[]) => groups.reduce((count, group) => count + group.reservations.length, 0);
 
   const barsByRoomId = new Map<number, RoomBars>();
   const barsOf = (roomId: number) => {
@@ -154,7 +175,10 @@ export function buildBoardView(board: Board, roomTypeId: number | null): BoardVi
   return {
     roomTypeGroups,
     unassignedGroups,
-    unassignedCount: unassignedGroups.reduce((count, group) => count + group.reservations.length, 0),
+    unassignedCount: countOf(unassignedGroups),
+    unsolvableGroups,
+    unsolvableCount: countOf(unsolvableGroups),
+    unsolvableReasonById,
     barsByRoomId,
   };
 }

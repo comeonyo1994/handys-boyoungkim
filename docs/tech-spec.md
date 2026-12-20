@@ -120,11 +120,11 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | `/api/board?from=&to=` | 배정표 조회. `from` 포함, `to` 미포함이고 생략하면 오늘부터 14일, 최대 31일([결정 0003](decisions/0003-board-api.md)). 응답에 객실 타입, 호실과 점검 상태, 기간에 걸친 배정 막대(`pinned`, `version` 포함)와 판매 중지, 미배정 예약. 풀 수 없는 예약은 6단계, 경고는 R8에서 더한다 |
+| GET | `/api/board?from=&to=` | 배정표 조회. `from` 포함, `to` 미포함이고 생략하면 오늘부터 14일, 최대 31일([결정 0003](decisions/0003-board-api.md)). 응답에 객실 타입, 호실과 점검 상태, 기간에 걸친 배정 막대(`pinned`, `version` 포함)와 판매 중지, 미배정 예약, 풀 수 없는 예약(`reservationId`, `reason`). 풀 수 없는 예약은 조회할 때마다 타입별로 다시 배정을 계산해 얻는다([결정 0005](decisions/0005-reassignment.md)). 경고는 R8에서 더한다 |
 | PUT | `/api/reservations/{id}/assignment` | 배정 또는 호실 이동. 본문에 `roomId`, `version`. 응답에 `reservationId`, `roomId`, 올라간 `version` |
 | DELETE | `/api/reservations/{id}/assignment?version=` | 배정 해제. 응답은 PUT과 같고 `roomId`가 null |
-| POST | `/api/room-types/{id}/reassignment-plans` | 다시 배정 안 계산 |
-| POST | `/api/room-types/{id}/reassignments` | 다시 배정 안 적용. 전부 성공하거나 전부 실패 |
+| POST | `/api/room-types/{id}/reassignment-plans` | 다시 배정 안 계산. 본문에 `from`, `to`(배정표와 같은 기간 규칙). 응답에 `moves`(`reservationId`, `guestName`, `checkIn`, `checkOut`, `fromRoomId`, `toRoomId`), `unsolvableReservations`(`reason`은 `NOT_ENOUGH_ROOMS` 또는 `PINNED_CONFLICT`), 대상 예약 전부의 `reservationVersions`. 서버에 저장하지 않는다([결정 0005](decisions/0005-reassignment.md)) |
+| POST | `/api/room-types/{id}/reassignments` | 다시 배정 안 적용. 본문에 `moves`(`reservationId`, `toRoomId`)와 안의 `reservationVersions`. 전부 성공하거나 전부 실패. 응답은 옮긴 예약마다 PUT 배정과 같은 형태 |
 | POST | `/api/room-blocks` | 판매 중지 등록. 응답에 해제된 예약 목록 |
 | DELETE | `/api/room-blocks/{id}` | 판매 중지 해제 |
 | PATCH | `/api/rooms/{id}/housekeeping-status` | 청소 점검 상태 변경 |
@@ -146,6 +146,7 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 | --- | --- | --- |
 | 404 | `RESERVATION_NOT_FOUND`, `ROOM_NOT_FOUND`, `ROOM_TYPE_NOT_FOUND` | 없는 예약, 호실, 객실 타입이다. |
 | 409 | `VERSION_CONFLICT` | 다른 운영자가 이 예약의 배정을 먼저 바꿨다. 응답에 현재 배정을 담는다. |
+| 409 | `PLAN_OUTDATED` | 다시 배정 안을 계산한 뒤 대상 예약의 버전이 바뀌었거나, 옮길 자리를 다른 변경이 차지했다. 다시 계산해야 한다. |
 | 409 | `ROOM_OCCUPIED` | 그 호실·날짜에 이미 다른 방 사용 기록이 있다. 같은 자리를 두고 동시에 다투다 진 경우도 포함한다. |
 | 422 | `ASSIGNMENT_PINNED` | 고정 배정을 옮기거나 해제하려 했다. 또는 체크인한 손님이 있는 기간에 판매 중지를 등록하려 했다. |
 | 422 | `ROOM_TYPE_MISMATCH` | 예약과 다른 타입의 호실에 배정하려 했다. 또는 다른 타입의 호실을 요청 호실로 예약을 만들려 했다. |
@@ -156,7 +157,7 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 | 422 | `RESERVATION_CHECKED_IN` | 체크인한 예약을 취소하려 했다. |
 | 422 | `RESERVATION_ALREADY_CANCELLED` | 이미 취소된 예약을 취소하려 했다. |
 | 422 | `INVALID_RESERVATION` | 손님 이름이 비었거나 체크아웃이 체크인보다 뒤가 아닌 예약을 만들려 했다. |
-| 422 | `INVALID_PERIOD` | 배정표 조회 기간의 끝이 시작보다 뒤가 아니거나 31일을 넘는다. |
+| 422 | `INVALID_PERIOD` | 배정표 조회나 다시 배정 계산 기간의 끝이 시작보다 뒤가 아니거나 31일을 넘는다. |
 
 409는 다른 사람의 변경과 부딪힌 경우라 최신 상태를 보고 다시 시도하면 된다. 422는 정책상 안 되는 경우라 다시 시도해도 같다.
 
@@ -244,7 +245,7 @@ PRD의 성공 기준을 아래 테스트로 확인한다.
 - [x] 3. 시연용 새 예약과 취소 API
 - [x] 4. 배정표 조회와 화면, 새로고침 버튼 (R1)
 - [x] 5. 끌어서 배정과 충돌 팝업 (R2, R3, R4)
-- [ ] 6. 다시 배정 계산과 적용, 풀 수 없는 예약 (R5, R6)
+- [x] 6. 다시 배정 계산과 적용, 풀 수 없는 예약 (R5, R6)
 - [ ] 7. 판매 중지 (R7)
 - [ ] 8. README 실행 방법과 기능별 GIF
 
@@ -258,12 +259,12 @@ PRD의 성공 기준을 아래 테스트로 확인한다.
 
 구현하면서 정한다. 정한 내용은 `docs/decisions/`에 결정 기록으로 남기고 이 문서에 반영한다.
 
-- 다시 배정 안을 계산한 뒤 적용하기 전에 관련 예약이 바뀐 것을 어떻게 알아낼까. 안을 서버에 저장할지, 안에 각 예약의 버전을 담아 주고받을지.
-- 배정이 깨졌는지 언제 다시 계산할까. 예약이 바뀔 때마다 계산할지, 배정표를 조회할 때 계산할지.
+- 다시 배정 안을 계산한 뒤 적용하기 전에 관련 예약이 바뀐 것을 어떻게 알아낼까. 안에 대상 예약 전부의 버전을 담아 주고받기로 했다([결정 0005](decisions/0005-reassignment.md)).
+- 배정이 깨졌는지 언제 다시 계산할까. 배정표를 조회할 때 타입별로 계산하기로 했다([결정 0005](decisions/0005-reassignment.md)).
 - 다른 운영자의 변경을 30초 안에 반영하는 방법. 폴링, SSE, WebSocket 중 무엇을 쓸지.
 - 호실 150개, 14일 배정표에서 가상 스크롤이 필요한가. 측정해 보고 정한다.
 - 드래그 중 놓을 수 있는지를 화면에서 어디까지 미리 판단할까. 규칙과 불러온 배정표 안의 빈자리까지 판단하고 최종 판단은 서버가 하기로 했다([결정 0004](decisions/0004-drag-assignment.md)).
-- API 경로와 요청·응답 필드의 세부 형태. 배정 API와 오류 응답 형식은 [결정 0001](decisions/0001-assignment-api.md), 시연용 새 예약과 취소 API는 [결정 0002](decisions/0002-reservation-demo-api.md), 배정표 조회 API와 `/api` 중계는 [결정 0003](decisions/0003-board-api.md)에서 정했다.
+- API 경로와 요청·응답 필드의 세부 형태. 배정 API와 오류 응답 형식은 [결정 0001](decisions/0001-assignment-api.md), 시연용 새 예약과 취소 API는 [결정 0002](decisions/0002-reservation-demo-api.md), 배정표 조회 API와 `/api` 중계는 [결정 0003](decisions/0003-board-api.md), 다시 배정 API는 [결정 0005](decisions/0005-reassignment.md)에서 정했다.
 
 ## 9. 확장
 
