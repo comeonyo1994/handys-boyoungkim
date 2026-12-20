@@ -55,6 +55,7 @@ data class UnassignedReservation(
     val guestName: String,
     val checkIn: LocalDate,
     val checkOut: LocalDate,
+    val status: ReservationStatus,
     val requestedRoomId: Long?,
     val version: Long,
 )

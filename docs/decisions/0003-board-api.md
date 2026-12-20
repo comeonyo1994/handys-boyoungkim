@@ -21,7 +21,7 @@
 | `rooms` | `id`, `roomTypeId`, `number`, `housekeepingStatus`. 타입, 번호 순 |
 | `assignments` | 기간에 하루라도 걸친 배정 막대. `reservationId`, `roomId`, `guestName`, `checkIn`, `checkOut`, `status`, `requestedRoomId`, `pinned`, `version` |
 | `roomBlocks` | 기간에 하루라도 걸친 판매 중지. `id`, `roomId`, `startDate`, `endDate`, `reason` |
-| `unassignedReservations` | 취소되지 않았고 기간에 걸치며 방 사용 기록이 없는 예약. `id`, `roomTypeId`, `guestName`, `checkIn`, `checkOut`, `requestedRoomId`, `version` |
+| `unassignedReservations` | 취소되지 않았고 기간에 걸치며 방 사용 기록이 없는 예약. `id`, `roomTypeId`, `guestName`, `checkIn`, `checkOut`, `status`, `requestedRoomId`, `version`. `status`는 5단계에서 더했다. 끌어서 배정한 뒤 고정 배정인지 화면이 바로 그리려면 체크인 여부가 필요하다 |
 
 - 막대의 `checkIn`, `checkOut`은 기간 밖이어도 예약의 원래 날짜를 담는다. 화면이 기간에 맞게 잘라 그리고 잘린 쪽을 표시한다.
 - `pinned`는 저장하지 않고 예약 정보로 계산한다(tech-spec 2장).
