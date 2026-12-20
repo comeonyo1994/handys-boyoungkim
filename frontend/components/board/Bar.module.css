@@ -1,0 +1,53 @@
+.bar {
+  grid-row: 1;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 4px 2px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.confirmed {
+  border: 1px solid var(--bar-strong);
+  background: var(--bar-light);
+  color: var(--bar-text);
+}
+
+.checkedIn {
+  border: 1px solid var(--bar-strong);
+  background: var(--bar-strong);
+  color: #fff;
+  font-weight: 600;
+}
+
+.roomBlock {
+  border: 1px solid #9ca3af;
+  background: repeating-linear-gradient(45deg, #e5e7eb 0 6px, #d1d5db 6px 12px);
+  color: #374151;
+}
+
+/* 기간 밖으로 이어지는 쪽은 모서리를 세우고 글자색 점선으로 표시한다. 어떤 막대 색에서도 보이게 하려는 것이다. */
+.clippedAtStart {
+  margin-left: 0;
+  border-left: 2px dashed currentColor;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.clippedAtEnd {
+  margin-right: 0;
+  border-right: 2px dashed currentColor;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}

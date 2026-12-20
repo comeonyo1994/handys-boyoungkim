@@ -23,4 +23,14 @@ interface ReservationRepository : JpaRepository<Reservation, Long> {
             "and r.checkIn >= :today",
     )
     fun cancel(id: Long, today: LocalDate): Int
+
+    /** 취소되지 않았고 [from] 포함, [to] 미포함 기간에 걸치며 방 사용 기록이 없는 예약. */
+    @Query(
+        "select r from Reservation r " +
+            "where r.status <> com.handys.roomassignment.reservation.ReservationStatus.CANCELLED " +
+            "and r.checkIn < :to and r.checkOut > :from " +
+            "and not exists (select 1 from Occupancy o where o.reservationId = r.id) " +
+            "order by r.checkIn, r.id",
+    )
+    fun findUnassigned(from: LocalDate, to: LocalDate): List<Reservation>
 }
