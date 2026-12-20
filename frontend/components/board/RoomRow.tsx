@@ -1,6 +1,7 @@
-import { memo } from "react";
-import type { BoardRoom } from "@/lib/api";
+import { memo, useState, type DragEvent } from "react";
+import type { BoardAssignment, BoardRoom } from "@/lib/api";
 import { HOUSEKEEPING_LABELS, placeBar, type RoomBars } from "@/lib/board";
+import { dragBlockReason, draggedFromAssignment, type DraggedReservation, type DropCheck } from "@/lib/dragRules";
 import AssignmentBar from "./AssignmentBar";
 import RoomBlockBar from "./RoomBlockBar";
 import type { RoomTypeColor } from "./roomTypeColors";
@@ -14,12 +15,67 @@ type RoomRowProps = {
   to: string;
   bars: RoomBars;
   color: RoomTypeColor;
+  /** 끄는 중일 때만 있다. 끌기 한 번 동안 같은 객체다. */
+  dropCheck: DropCheck | undefined;
+  savingReservationIds: ReadonlySet<number>;
+  onDragStartReservation: (reservation: DraggedReservation) => void;
+  onDragEnd: () => void;
+  onDropOnRoom: (roomId: number, dropCheck: DropCheck) => void;
 };
 
 /** 첫 열은 호실 정보, 이어서 날짜 열. 막대는 grid-column으로 날짜 열에 놓는다. */
-function RoomRow({ room, dates, today, from, to, bars, color }: RoomRowProps) {
+function RoomRow({
+  room,
+  dates,
+  today,
+  from,
+  to,
+  bars,
+  color,
+  dropCheck,
+  savingReservationIds,
+  onDragStartReservation,
+  onDragEnd,
+  onDropOnRoom,
+}: RoomRowProps) {
+  // 마우스가 올라간 줄 표시는 이 줄 안에서만 바꿔 다른 줄을 다시 그리지 않는다.
+  const [hovered, setHovered] = useState(false);
+  const [previousDropCheck, setPreviousDropCheck] = useState(dropCheck);
+  if (dropCheck !== previousDropCheck) {
+    setPreviousDropCheck(dropCheck);
+    setHovered(false);
+  }
+
+  // 빨간 줄도 놓기를 받아야 이유를 보여 줄 수 있다. 지금 있는 호실(unchanged)은 받지 않는다.
+  const acceptedDropCheck = dropCheck && dropCheck.status !== "unchanged" ? dropCheck : null;
+  const dropHandlers = acceptedDropCheck
+    ? {
+        onDragOver: (event: DragEvent) => {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          if (!hovered) setHovered(true);
+        },
+        onDragLeave: (event: DragEvent) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHovered(false);
+        },
+        onDrop: (event: DragEvent) => {
+          event.preventDefault();
+          setHovered(false);
+          onDropOnRoom(room.id, acceptedDropCheck);
+        },
+      }
+    : {};
+
+  const rowClassNames = [styles.row];
+  if (dropCheck?.status === "allowed") rowClassNames.push(styles.allowed);
+  if (dropCheck?.status === "blocked") rowClassNames.push(styles.blocked);
+  if (acceptedDropCheck && hovered) rowClassNames.push(styles.hovered);
+
+  const startDrag = (assignment: BoardAssignment) =>
+    onDragStartReservation(draggedFromAssignment(assignment, room.roomTypeId));
+
   return (
-    <div className={styles.row}>
+    <div className={rowClassNames.join(" ")} {...dropHandlers}>
       <div className={styles.roomCell}>
         <span className={styles.number}>{room.number}</span>
         <span className={`${styles.housekeeping} ${styles[room.housekeepingStatus]}`}>
@@ -38,6 +94,7 @@ function RoomRow({ room, dates, today, from, to, bars, color }: RoomRowProps) {
       })}
       {bars.assignments.map((assignment) => {
         const placement = placeBar(assignment.checkIn, assignment.checkOut, from, to);
+        const saving = savingReservationIds.has(assignment.reservationId);
         return (
           placement && (
             <AssignmentBar
@@ -45,6 +102,10 @@ function RoomRow({ room, dates, today, from, to, bars, color }: RoomRowProps) {
               assignment={assignment}
               placement={placement}
               color={color}
+              saving={saving}
+              dragBlockReason={dragBlockReason(assignment, today, saving)}
+              onDragStart={startDrag}
+              onDragEnd={onDragEnd}
             />
           )
         );
@@ -53,7 +114,7 @@ function RoomRow({ room, dates, today, from, to, bars, color }: RoomRowProps) {
   );
 }
 
-/** 다시 불러오면 호실과 막대 객체가 새로 만들어지므로 내용으로 비교한다. */
+/** 다시 불러오면 호실과 막대 객체가 새로 만들어지므로 내용으로 비교한다. 저장 중 표시는 이 줄의 막대만 본다. */
 function hasSameRoomRowProps(previous: RoomRowProps, next: RoomRowProps): boolean {
   return (
     previous.dates === next.dates &&
@@ -61,10 +122,19 @@ function hasSameRoomRowProps(previous: RoomRowProps, next: RoomRowProps): boolea
     previous.from === next.from &&
     previous.to === next.to &&
     previous.color === next.color &&
+    previous.dropCheck === next.dropCheck &&
+    previous.onDragStartReservation === next.onDragStartReservation &&
+    previous.onDragEnd === next.onDragEnd &&
+    previous.onDropOnRoom === next.onDropOnRoom &&
     (previous.room === next.room || JSON.stringify(previous.room) === JSON.stringify(next.room)) &&
-    (previous.bars === next.bars || JSON.stringify(previous.bars) === JSON.stringify(next.bars))
+    (previous.bars === next.bars || JSON.stringify(previous.bars) === JSON.stringify(next.bars)) &&
+    next.bars.assignments.every(
+      (assignment) =>
+        previous.savingReservationIds.has(assignment.reservationId) ===
+        next.savingReservationIds.has(assignment.reservationId),
+    )
   );
 }
 
-// 새로 불러오거나 필터를 바꿔도 호실과 막대 내용이 같은 줄은 다시 그리지 않는다.
+// 새로 불러오거나 필터를 바꾸거나 끌기를 시작해도 내용이 같은 줄은 다시 그리지 않는다.
 export default memo(RoomRow, hasSameRoomRowProps);

@@ -58,3 +58,34 @@
   color: #6b7280;
   font-size: 13px;
 }
+
+.draggable {
+  cursor: grab;
+}
+
+.notDraggable {
+  cursor: not-allowed;
+}
+
+.saving {
+  opacity: 0.45;
+}
+
+/* 배정된 막대를 끄는 동안만 놓을 곳으로 강조한다. */
+.dropTarget {
+  outline: 2px dashed #16a34a;
+  outline-offset: -6px;
+  background: #f0fdf4;
+}
+
+.dropTarget.hovered {
+  outline-style: solid;
+  background: #dcfce7;
+}
+
+.dropHint {
+  margin-bottom: 12px;
+  color: #15803d;
+  font-size: 13px;
+  font-weight: 600;
+}

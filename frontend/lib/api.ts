@@ -39,6 +39,7 @@ export type UnassignedReservation = {
   guestName: string;
   checkIn: string;
   checkOut: string;
+  status: ReservationStatus;
   requestedRoomId: number | null;
   version: number;
 };
@@ -55,12 +56,20 @@ export type Board = {
   unassignedReservations: UnassignedReservation[];
 };
 
-/** 백엔드 오류 응답 {code, message}를 담는다. */
+/** 배정, 호실 이동, 배정 해제의 응답. 해제했거나 미배정이면 roomId가 null이다. */
+export type AssignmentResult = {
+  reservationId: number;
+  roomId: number | null;
+  version: number;
+};
+
+/** 백엔드 오류 응답 {code, message, current}를 담는다. current는 VERSION_CONFLICT일 때만 있다. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly current: AssignmentResult | null = null,
   ) {
     super(message);
   }
@@ -70,11 +79,16 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { cache: "no-store", ...init });
   if (response.ok) return (await response.json()) as T;
 
-  const errorBody = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+  const errorBody = (await response.json().catch(() => null)) as {
+    code?: string;
+    message?: string;
+    current?: AssignmentResult;
+  } | null;
   throw new ApiError(
     response.status,
     errorBody?.code ?? "UNKNOWN",
     errorBody?.message ?? `요청을 처리하지 못했습니다. (HTTP ${response.status})`,
+    errorBody?.current ?? null,
   );
 }
 
@@ -82,4 +96,18 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 export function fetchBoard(from: string | null, signal?: AbortSignal): Promise<Board> {
   const query = from ? `?${new URLSearchParams({ from })}` : "";
   return requestJson<Board>(`/api/board${query}`, { signal });
+}
+
+/** 배정과 호실 이동. version은 배정표에서 읽은 값을 그대로 보낸다. */
+export function assignReservation(reservationId: number, roomId: number, version: number): Promise<AssignmentResult> {
+  return requestJson<AssignmentResult>(`/api/reservations/${reservationId}/assignment`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ roomId, version }),
+  });
+}
+
+export function unassignReservation(reservationId: number, version: number): Promise<AssignmentResult> {
+  const query = new URLSearchParams({ version: String(version) });
+  return requestJson<AssignmentResult>(`/api/reservations/${reservationId}/assignment?${query}`, { method: "DELETE" });
 }

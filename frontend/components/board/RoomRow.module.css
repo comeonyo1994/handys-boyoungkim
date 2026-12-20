@@ -53,3 +53,35 @@
 .today {
   background: #fefce8;
 }
+
+/* 끄는 중 놓을 수 있는 줄은 초록, 없는 줄은 빨강. 호실 칸은 sticky 배경이 있어 따로 칠한다. */
+.allowed,
+.allowed .roomCell {
+  background: #dcfce7;
+}
+
+.blocked,
+.blocked .roomCell {
+  background: #fee2e2;
+}
+
+/* 오늘·지난 날 칸은 자기 배경이 있어 같은 색을 반투명하게 덧칠한다. */
+.allowed .past,
+.allowed .today {
+  background-image: linear-gradient(rgb(34 197 94 / 25%), rgb(34 197 94 / 25%));
+}
+
+.blocked .past,
+.blocked .today {
+  background-image: linear-gradient(rgb(239 68 68 / 22%), rgb(239 68 68 / 22%));
+}
+
+.allowed.hovered {
+  outline: 2px solid #16a34a;
+  outline-offset: -2px;
+}
+
+.blocked.hovered {
+  outline: 2px solid #dc2626;
+  outline-offset: -2px;
+}

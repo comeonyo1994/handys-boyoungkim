@@ -75,6 +75,7 @@ class BoardService(
         guestName = guestName,
         checkIn = checkIn,
         checkOut = checkOut,
+        status = status,
         requestedRoomId = requestedRoomId,
         version = assignmentVersion,
     )

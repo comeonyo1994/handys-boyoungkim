@@ -48,6 +48,7 @@ class BoardControllerTest @Autowired constructor(
             jsonPath("$.assignments[0].version") { value(0) }
             jsonPath("$.roomBlocks[0].id") { value(roomBlock.id) }
             jsonPath("$.unassignedReservations[0].id") { value(unassigned.id) }
+            jsonPath("$.unassignedReservations[0].status") { value("CONFIRMED") }
         }
     }
 

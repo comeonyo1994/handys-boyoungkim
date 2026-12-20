@@ -48,9 +48,16 @@ export function formatMonthDay(date: string): string {
   return `${Number(month)}/${Number(day)}`;
 }
 
-/** [from, to) 기간을 "12/20~1/2"로 쓴다. */
-export function formatPeriod(from: string, to: string): string {
-  return `${formatMonthDay(from)}~${formatMonthDay(addDays(to, -1))}`;
+/**
+ * [from, to) 기간을 "12/20~1/2"로 쓴다. 해를 넘기거나 시작 연도가 오늘(today)과 다르면
+ * "2026년 12/20~2027년 1/2"처럼 연도를 붙인다.
+ */
+export function formatPeriod(from: string, to: string, today?: string): string {
+  const last = addDays(to, -1);
+  const year = (date: string) => date.slice(0, 4);
+  const showYear = year(from) !== year(last) || (today !== undefined && year(from) !== year(today));
+  const format = (date: string) => (showYear ? `${year(date)}년 ${formatMonthDay(date)}` : formatMonthDay(date));
+  return `${format(from)}~${format(last)}`;
 }
 
 export function weekdayLabel(date: string): string {

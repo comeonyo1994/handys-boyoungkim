@@ -79,6 +79,16 @@ class BoardServiceTest @Autowired constructor(
     }
 
     @Test
+    fun `미배정 예약은 상태를 함께 돌려준다`() {
+        val checkedIn = testData.reservation(deluxe, from, from.plusDays(2), ReservationStatus.CHECKED_IN)
+
+        val unassigned = boardService.board(from, to).unassignedReservations.single()
+
+        assertEquals(checkedIn.id, unassigned.id)
+        assertEquals(ReservationStatus.CHECKED_IN, unassigned.status)
+    }
+
+    @Test
     fun `미배정 예약은 기간을 통째로 덮는 예약을 포함하고 끝날 체크인하는 예약은 뺀다`() {
         val coveringPeriod = testData.reservation(deluxe, from.minusDays(1), to.plusDays(1))
         testData.reservation(deluxe, to, to.plusDays(2))

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { Board } from "@/lib/api";
 import { EMPTY_ROOM_BARS, type BoardView } from "@/lib/board";
+import type { DraggedReservation, DropCheck } from "@/lib/dragRules";
 import DateHeader from "./DateHeader";
 import RoomRow from "./RoomRow";
 import { roomTypeColor } from "./roomTypeColors";
@@ -10,9 +11,24 @@ type BoardGridProps = {
   board: Board;
   view: BoardView;
   dates: string[];
+  /** 끄는 중일 때 호실 ID별 놓기 판단. */
+  dropChecks: Map<number, DropCheck> | null;
+  savingReservationIds: ReadonlySet<number>;
+  onDragStartReservation: (reservation: DraggedReservation) => void;
+  onDragEnd: () => void;
+  onDropOnRoom: (roomId: number, dropCheck: DropCheck) => void;
 };
 
-export default function BoardGrid({ board, view, dates }: BoardGridProps) {
+export default function BoardGrid({
+  board,
+  view,
+  dates,
+  dropChecks,
+  savingReservationIds,
+  onDragStartReservation,
+  onDragEnd,
+  onDropOnRoom,
+}: BoardGridProps) {
   return (
     <div className={styles.scroller}>
       <div className={styles.table} style={{ "--day-count": dates.length } as CSSProperties}>
@@ -35,6 +51,11 @@ export default function BoardGrid({ board, view, dates }: BoardGridProps) {
                 to={board.to}
                 bars={view.barsByRoomId.get(room.id) ?? EMPTY_ROOM_BARS}
                 color={roomTypeColor(group.colorIndex)}
+                dropCheck={dropChecks?.get(room.id)}
+                savingReservationIds={savingReservationIds}
+                onDragStartReservation={onDragStartReservation}
+                onDragEnd={onDragEnd}
+                onDropOnRoom={onDropOnRoom}
               />
             ))}
           </section>
