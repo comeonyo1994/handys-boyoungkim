@@ -31,7 +31,7 @@ class AssignmentService(
             val room = roomRepository.findByIdOrNull(roomId) ?: throw ApiException(ErrorCode.ROOM_NOT_FOUND)
             checkAssignable(reservation, room)
             increaseVersion(reservation, version)
-            deleteOccupancies(reservation)
+            occupancyRepository.deleteByReservation(reservationId)
             insertOccupancies(reservation, room)
             AssignmentResponse(reservationId, roomId, version + 1)
         }
@@ -41,7 +41,7 @@ class AssignmentService(
             val reservation = findReservation(reservationId)
             checkChangeable(reservation)
             increaseVersion(reservation, version)
-            deleteOccupancies(reservation)
+            occupancyRepository.deleteByReservation(reservationId)
             AssignmentResponse(reservationId, null, version + 1)
         }
 
@@ -84,15 +84,6 @@ class AssignmentService(
 
     private fun increaseVersion(reservation: Reservation, version: Long) {
         if (reservationRepository.increaseAssignmentVersion(reservation.id, version) == 0) throw VersionConflict()
-    }
-
-    /**
-     * 기본 키로만 지운다. reservation_id 조건으로 지우면 지울 행이 없어도 인덱스 범위가 잠겨서
-     * 다른 호실에 배정하는 요청과도 deadlock이 난다.
-     */
-    private fun deleteOccupancies(reservation: Reservation) {
-        val rows = occupancyRepository.findByReservationId(reservation.id)
-        if (rows.isNotEmpty()) occupancyRepository.deleteAllByIdInBatch(rows.map { it.id })
     }
 
     /**

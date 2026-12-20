@@ -6,11 +6,15 @@ import org.springframework.http.HttpStatus
 enum class ErrorCode(val status: HttpStatus, val message: String) {
     RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "예약을 찾을 수 없습니다."),
     ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "호실을 찾을 수 없습니다."),
+    ROOM_TYPE_NOT_FOUND(HttpStatus.NOT_FOUND, "객실 타입을 찾을 수 없습니다."),
     VERSION_CONFLICT(HttpStatus.CONFLICT, "다른 운영자가 이 예약의 배정을 먼저 바꿨습니다."),
     ROOM_OCCUPIED(HttpStatus.CONFLICT, "그 호실은 해당 날짜에 이미 사용 중입니다."),
     ASSIGNMENT_PINNED(HttpStatus.UNPROCESSABLE_CONTENT, "고정 배정은 옮기거나 해제할 수 없습니다."),
     ROOM_TYPE_MISMATCH(HttpStatus.UNPROCESSABLE_CONTENT, "예약한 객실 타입의 호실에만 배정할 수 있습니다."),
     REQUESTED_ROOM_MISMATCH(HttpStatus.UNPROCESSABLE_CONTENT, "손님이 요청한 호실에만 배정할 수 있습니다."),
     RESERVATION_NOT_ASSIGNABLE(HttpStatus.UNPROCESSABLE_CONTENT, "취소된 예약은 배정할 수 없습니다."),
-    PAST_DATE(HttpStatus.UNPROCESSABLE_CONTENT, "오늘 이전 날짜의 배정은 바꿀 수 없습니다."),
+    PAST_DATE(HttpStatus.UNPROCESSABLE_CONTENT, "오늘 이전 날짜는 바꿀 수 없습니다."),
+    INVALID_RESERVATION(HttpStatus.UNPROCESSABLE_CONTENT, "손님 이름이 있어야 하고 체크아웃은 체크인보다 뒤여야 합니다."),
+    RESERVATION_CHECKED_IN(HttpStatus.UNPROCESSABLE_CONTENT, "체크인한 예약은 취소할 수 없습니다."),
+    RESERVATION_ALREADY_CANCELLED(HttpStatus.UNPROCESSABLE_CONTENT, "이미 취소된 예약입니다."),
 }
