@@ -9,6 +9,8 @@ type AssignmentBarProps = {
   placement: BarPlacement;
   color: RoomTypeColor;
   saving: boolean;
+  /** 다시 배정 팝업에서 옮길 막대. */
+  highlighted: boolean;
   /** 끌 수 없는 이유. null이면 끌 수 있다. */
   dragBlockReason: string | null;
   onDragStart: (assignment: BoardAssignment) => void;
@@ -20,6 +22,7 @@ export default function AssignmentBar({
   placement,
   color,
   saving,
+  highlighted,
   dragBlockReason,
   onDragStart,
   onDragEnd,
@@ -33,6 +36,7 @@ export default function AssignmentBar({
   if (placement.clippedAtEnd) classNames.push(styles.clippedAtEnd);
   classNames.push(dragBlockReason === null ? styles.draggable : styles.notDraggable);
   if (saving) classNames.push(styles.saving);
+  if (highlighted) classNames.push(styles.highlighted);
 
   const details = [
     `${assignment.guestName} · ${nights}박`,

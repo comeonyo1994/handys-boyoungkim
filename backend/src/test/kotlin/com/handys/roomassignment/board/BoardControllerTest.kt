@@ -49,6 +49,7 @@ class BoardControllerTest @Autowired constructor(
             jsonPath("$.roomBlocks[0].id") { value(roomBlock.id) }
             jsonPath("$.unassignedReservations[0].id") { value(unassigned.id) }
             jsonPath("$.unassignedReservations[0].status") { value("CONFIRMED") }
+            jsonPath("$.unsolvableReservations") { isArray() }
         }
     }
 

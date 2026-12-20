@@ -18,6 +18,7 @@ type RoomRowProps = {
   /** 끄는 중일 때만 있다. 끌기 한 번 동안 같은 객체다. */
   dropCheck: DropCheck | undefined;
   savingReservationIds: ReadonlySet<number>;
+  highlightedReservationIds: ReadonlySet<number>;
   onDragStartReservation: (reservation: DraggedReservation) => void;
   onDragEnd: () => void;
   onDropOnRoom: (roomId: number, dropCheck: DropCheck) => void;
@@ -34,6 +35,7 @@ function RoomRow({
   color,
   dropCheck,
   savingReservationIds,
+  highlightedReservationIds,
   onDragStartReservation,
   onDragEnd,
   onDropOnRoom,
@@ -103,6 +105,7 @@ function RoomRow({
               placement={placement}
               color={color}
               saving={saving}
+              highlighted={highlightedReservationIds.has(assignment.reservationId)}
               dragBlockReason={dragBlockReason(assignment, today, saving)}
               onDragStart={startDrag}
               onDragEnd={onDragEnd}
@@ -114,7 +117,7 @@ function RoomRow({
   );
 }
 
-/** 다시 불러오면 호실과 막대 객체가 새로 만들어지므로 내용으로 비교한다. 저장 중 표시는 이 줄의 막대만 본다. */
+/** 다시 불러오면 호실과 막대 객체가 새로 만들어지므로 내용으로 비교한다. 저장 중, 강조 표시는 이 줄의 막대만 본다. */
 function hasSameRoomRowProps(previous: RoomRowProps, next: RoomRowProps): boolean {
   return (
     previous.dates === next.dates &&
@@ -131,7 +134,9 @@ function hasSameRoomRowProps(previous: RoomRowProps, next: RoomRowProps): boolea
     next.bars.assignments.every(
       (assignment) =>
         previous.savingReservationIds.has(assignment.reservationId) ===
-        next.savingReservationIds.has(assignment.reservationId),
+          next.savingReservationIds.has(assignment.reservationId) &&
+        previous.highlightedReservationIds.has(assignment.reservationId) ===
+          next.highlightedReservationIds.has(assignment.reservationId),
     )
   );
 }

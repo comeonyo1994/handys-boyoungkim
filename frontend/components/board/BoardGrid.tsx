@@ -14,6 +14,8 @@ type BoardGridProps = {
   /** 끄는 중일 때 호실 ID별 놓기 판단. */
   dropChecks: Map<number, DropCheck> | null;
   savingReservationIds: ReadonlySet<number>;
+  /** 다시 배정 팝업이 열려 있는 동안 옮길 예약. */
+  highlightedReservationIds: ReadonlySet<number>;
   onDragStartReservation: (reservation: DraggedReservation) => void;
   onDragEnd: () => void;
   onDropOnRoom: (roomId: number, dropCheck: DropCheck) => void;
@@ -25,6 +27,7 @@ export default function BoardGrid({
   dates,
   dropChecks,
   savingReservationIds,
+  highlightedReservationIds,
   onDragStartReservation,
   onDragEnd,
   onDropOnRoom,
@@ -53,6 +56,7 @@ export default function BoardGrid({
                 color={roomTypeColor(group.colorIndex)}
                 dropCheck={dropChecks?.get(room.id)}
                 savingReservationIds={savingReservationIds}
+                highlightedReservationIds={highlightedReservationIds}
                 onDragStartReservation={onDragStartReservation}
                 onDragEnd={onDragEnd}
                 onDropOnRoom={onDropOnRoom}

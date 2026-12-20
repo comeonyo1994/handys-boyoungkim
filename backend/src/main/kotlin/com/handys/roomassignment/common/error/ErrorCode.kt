@@ -9,6 +9,7 @@ enum class ErrorCode(val status: HttpStatus, val message: String) {
     ROOM_TYPE_NOT_FOUND(HttpStatus.NOT_FOUND, "객실 타입을 찾을 수 없습니다."),
     VERSION_CONFLICT(HttpStatus.CONFLICT, "다른 운영자가 이 예약의 배정을 먼저 바꿨습니다."),
     ROOM_OCCUPIED(HttpStatus.CONFLICT, "그 호실은 해당 날짜에 이미 사용 중입니다."),
+    PLAN_OUTDATED(HttpStatus.CONFLICT, "그사이 관련 예약이 바뀌었습니다. 다시 계산해 주세요."),
     ASSIGNMENT_PINNED(HttpStatus.UNPROCESSABLE_CONTENT, "고정 배정은 옮기거나 해제할 수 없습니다."),
     ROOM_TYPE_MISMATCH(HttpStatus.UNPROCESSABLE_CONTENT, "예약한 객실 타입의 호실에만 배정할 수 있습니다."),
     REQUESTED_ROOM_MISMATCH(HttpStatus.UNPROCESSABLE_CONTENT, "손님이 요청한 호실에만 배정할 수 있습니다."),

@@ -89,3 +89,29 @@
   font-size: 13px;
   font-weight: 600;
 }
+
+.sectionTitle {
+  margin-top: 20px;
+  margin-bottom: 4px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
+  color: #b91c1c;
+}
+
+.sectionHint {
+  margin-bottom: 12px;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.unsolvableReason {
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 다시 배정 팝업이 열려 있는 동안 새로 배정될 예약. */
+.highlighted {
+  outline: 2px solid #f59e0b;
+  outline-offset: 1px;
+}

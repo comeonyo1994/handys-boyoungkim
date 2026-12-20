@@ -1,0 +1,152 @@
+/* 비모달이라 배정표를 보면서 확인할 수 있게 오른쪽에 띄운다. */
+.dialog {
+  position: fixed;
+  top: 60px;
+  right: 16px;
+  left: auto;
+  z-index: 15;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  color: #111827;
+  background: #fff;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 20%);
+}
+
+.dialog button,
+.dialog select {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+}
+
+.dialog button:not(:disabled) {
+  cursor: pointer;
+}
+
+.dialog button:disabled {
+  color: #9ca3af;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.title {
+  font-size: 18px;
+}
+
+.dialog .close {
+  border: none;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.period {
+  color: #4b5563;
+}
+
+.outdated {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 14px;
+}
+
+.result {
+  display: grid;
+  gap: 16px;
+}
+
+.resultPeriod {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.sectionTitle {
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.empty {
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th,
+.table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid #f3f4f6;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th {
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.unsolvableList {
+  display: grid;
+  gap: 4px;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.reason {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.dialog .primary {
+  border: none;
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.dialog .primary:disabled {
+  background: #93c5fd;
+  color: #fff;
+}

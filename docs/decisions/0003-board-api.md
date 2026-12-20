@@ -22,6 +22,7 @@
 | `assignments` | 기간에 하루라도 걸친 배정 막대. `reservationId`, `roomId`, `guestName`, `checkIn`, `checkOut`, `status`, `requestedRoomId`, `pinned`, `version` |
 | `roomBlocks` | 기간에 하루라도 걸친 판매 중지. `id`, `roomId`, `startDate`, `endDate`, `reason` |
 | `unassignedReservations` | 취소되지 않았고 기간에 걸치며 방 사용 기록이 없는 예약. `id`, `roomTypeId`, `guestName`, `checkIn`, `checkOut`, `status`, `requestedRoomId`, `version`. `status`는 5단계에서 더했다. 끌어서 배정한 뒤 고정 배정인지 화면이 바로 그리려면 체크인 여부가 필요하다 |
+| `unsolvableReservations` | 다시 배정해도 넣을 호실이 없는 예약. `reservationId`, `reason`(`NOT_ENOUGH_ROOMS`, `PINNED_CONFLICT`). 6단계에서 더했다([결정 0005](0005-reassignment.md)). 모두 `unassignedReservations`에도 있다 |
 
 - 막대의 `checkIn`, `checkOut`은 기간 밖이어도 예약의 원래 날짜를 담는다. 화면이 기간에 맞게 잘라 그리고 잘린 쪽을 표시한다.
 - `pinned`는 저장하지 않고 예약 정보로 계산한다(tech-spec 2장).
@@ -30,7 +31,7 @@
 
 모두 한 번의 읽기 전용 트랜잭션에서 읽는다. MySQL 기본 격리 수준에서는 트랜잭션 안의 읽기가 같은 시점을 보므로, 막대의 위치와 버전이 서로 다른 시점의 값이 되지 않는다.
 
-풀 수 없는 예약은 6단계(다시 배정)에서, 점검 경고는 R8이라 이번 제출에서 다루지 않는다. 그때 필드를 더한다.
+점검 경고는 R8이라 이번 제출에서 다루지 않는다. 그때 필드를 더한다.
 
 ## 화면은 같은 주소의 `/api`로 부르고 Next.js가 백엔드로 넘긴다
 
