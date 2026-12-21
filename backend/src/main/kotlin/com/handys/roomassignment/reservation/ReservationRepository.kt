@@ -16,6 +16,11 @@ interface ReservationRepository : JpaRepository<Reservation, Long> {
     )
     fun increaseAssignmentVersion(id: Long, version: Long): Int
 
+    /** 이미 잠근 예약들의 버전을 1씩 올린다. */
+    @Modifying
+    @Query("update Reservation r set r.assignmentVersion = r.assignmentVersion + 1 where r.id in :ids")
+    fun increaseAssignmentVersions(ids: Collection<Long>): Int
+
     /** 체크인이 [today] 이후인 확정 예약만 취소하고 버전을 1 올린다. 0을 돌려주면 취소할 수 없는 예약이다. */
     @Modifying(clearAutomatically = true)
     @Query(

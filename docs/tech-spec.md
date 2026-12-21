@@ -125,8 +125,8 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 | DELETE | `/api/reservations/{id}/assignment?version=` | 배정 해제. 응답은 PUT과 같고 `roomId`가 null |
 | POST | `/api/room-types/{id}/reassignment-plans` | 다시 배정 안 계산. 본문에 `from`, `to`(배정표와 같은 기간 규칙). 응답에 `moves`(`reservationId`, `guestName`, `checkIn`, `checkOut`, `fromRoomId`, `toRoomId`), `unsolvableReservations`(`reason`은 `NOT_ENOUGH_ROOMS` 또는 `PINNED_CONFLICT`), 대상 예약 전부의 `reservationVersions`. 서버에 저장하지 않는다([결정 0005](decisions/0005-reassignment.md)) |
 | POST | `/api/room-types/{id}/reassignments` | 다시 배정 안 적용. 본문에 `moves`(`reservationId`, `toRoomId`)와 안의 `reservationVersions`. 전부 성공하거나 전부 실패. 응답은 옮긴 예약마다 PUT 배정과 같은 형태 |
-| POST | `/api/room-blocks` | 판매 중지 등록. 응답에 해제된 예약 목록 |
-| DELETE | `/api/room-blocks/{id}` | 판매 중지 해제 |
+| POST | `/api/room-blocks` | 판매 중지 등록(201). 본문에 `roomId`, `startDate`, `endDate`(막지 않는 날), `reason`. 응답에 `roomBlock`과 배정이 풀린 `releasedReservations`(올라간 `version` 포함)([결정 0006](decisions/0006-room-block.md)) |
+| DELETE | `/api/room-blocks/{id}` | 판매 중지 해제(204). 이미 시작했으면 오늘부터 푼다. 풀렸던 예약은 되돌리지 않는다 |
 | PATCH | `/api/rooms/{id}/housekeeping-status` | 청소 점검 상태 변경 |
 
 ### 시연용 API
@@ -144,16 +144,18 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 
 | HTTP | 코드 | 상황 |
 | --- | --- | --- |
-| 404 | `RESERVATION_NOT_FOUND`, `ROOM_NOT_FOUND`, `ROOM_TYPE_NOT_FOUND` | 없는 예약, 호실, 객실 타입이다. |
+| 404 | `RESERVATION_NOT_FOUND`, `ROOM_NOT_FOUND`, `ROOM_TYPE_NOT_FOUND`, `ROOM_BLOCK_NOT_FOUND` | 없는 예약, 호실, 객실 타입, 판매 중지다. |
 | 409 | `VERSION_CONFLICT` | 다른 운영자가 이 예약의 배정을 먼저 바꿨다. 응답에 현재 배정을 담는다. |
+| 409 | `ROOM_CHANGED` | 판매 중지를 등록하는 사이 그 호실·기간에 다른 배정이 들어왔다. 다시 시도하면 된다. |
 | 409 | `PLAN_OUTDATED` | 다시 배정 안을 계산한 뒤 대상 예약의 버전이 바뀌었거나, 옮길 자리를 다른 변경이 차지했다. 다시 계산해야 한다. |
 | 409 | `ROOM_OCCUPIED` | 그 호실·날짜에 이미 다른 방 사용 기록이 있다. 같은 자리를 두고 동시에 다투다 진 경우도 포함한다. |
 | 422 | `ASSIGNMENT_PINNED` | 고정 배정을 옮기거나 해제하려 했다. 또는 체크인한 손님이 있는 기간에 판매 중지를 등록하려 했다. |
 | 422 | `ROOM_TYPE_MISMATCH` | 예약과 다른 타입의 호실에 배정하려 했다. 또는 다른 타입의 호실을 요청 호실로 예약을 만들려 했다. |
 | 422 | `REQUESTED_ROOM_MISMATCH` | 요청 호실이 있는 예약을 다른 호실에 배정하려 했다. |
 | 422 | `RESERVATION_NOT_ASSIGNABLE` | 취소된 예약을 배정하려 했다. |
-| 422 | `PAST_DATE` | 오늘 이전 날짜의 배정을 바꾸려 했다. 또는 체크인이 오늘 이전인 예약을 만들거나 취소하려 했다. |
+| 422 | `PAST_DATE` | 오늘 이전 날짜의 배정을 바꾸려 했다. 또는 체크인이 오늘 이전인 예약을 만들거나 취소하려 했다. 또는 시작일이 오늘 이전이거나 체크인 날짜가 지난 예약이 있는 기간에 판매 중지를 등록하려 했다. 또는 이미 끝난 판매 중지를 해제하려 했다. |
 | 422 | `ROOM_BLOCK_OVERLAP` | 같은 호실에 기간이 겹치는 판매 중지를 등록하려 했다. |
+| 422 | `INVALID_ROOM_BLOCK` | 판매 중지 사유가 비었거나 200자를 넘거나, 종료일이 시작일보다 뒤가 아니다. |
 | 422 | `RESERVATION_CHECKED_IN` | 체크인한 예약을 취소하려 했다. |
 | 422 | `RESERVATION_ALREADY_CANCELLED` | 이미 취소된 예약을 취소하려 했다. |
 | 422 | `INVALID_RESERVATION` | 손님 이름이 비었거나 체크아웃이 체크인보다 뒤가 아닌 예약을 만들려 했다. |
@@ -220,6 +222,8 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 
 해제된 예약의 버전이 올라가므로, 그 예약을 보고 있던 다른 운영자가 저장하려 하면 충돌로 처리된다.
 
+3번에서 지우는 것은 겹치는 날만이 아니라 그 예약의 숙박 전체다. 예약 하나는 숙박 내내 같은 호실을 쓰기 때문이다. 다른 쓰기와 deadlock이 나지 않도록 예약 행을 먼저 잠그는 순서는 [결정 0006](decisions/0006-room-block.md)에 정리했다.
+
 ## 6. 테스트 계획
 
 PRD의 성공 기준을 아래 테스트로 확인한다.
@@ -246,7 +250,7 @@ PRD의 성공 기준을 아래 테스트로 확인한다.
 - [x] 4. 배정표 조회와 화면, 새로고침 버튼 (R1)
 - [x] 5. 끌어서 배정과 충돌 팝업 (R2, R3, R4)
 - [x] 6. 다시 배정 계산과 적용, 풀 수 없는 예약 (R5, R6)
-- [ ] 7. 판매 중지 (R7)
+- [x] 7. 판매 중지 (R7)
 - [ ] 8. README 실행 방법과 기능별 GIF
 
 시간이 남으면
@@ -264,7 +268,7 @@ PRD의 성공 기준을 아래 테스트로 확인한다.
 - 다른 운영자의 변경을 30초 안에 반영하는 방법. 폴링, SSE, WebSocket 중 무엇을 쓸지.
 - 호실 150개, 14일 배정표에서 가상 스크롤이 필요한가. 측정해 보고 정한다.
 - 드래그 중 놓을 수 있는지를 화면에서 어디까지 미리 판단할까. 규칙과 불러온 배정표 안의 빈자리까지 판단하고 최종 판단은 서버가 하기로 했다([결정 0004](decisions/0004-drag-assignment.md)).
-- API 경로와 요청·응답 필드의 세부 형태. 배정 API와 오류 응답 형식은 [결정 0001](decisions/0001-assignment-api.md), 시연용 새 예약과 취소 API는 [결정 0002](decisions/0002-reservation-demo-api.md), 배정표 조회 API와 `/api` 중계는 [결정 0003](decisions/0003-board-api.md), 다시 배정 API는 [결정 0005](decisions/0005-reassignment.md)에서 정했다.
+- API 경로와 요청·응답 필드의 세부 형태. 배정 API와 오류 응답 형식은 [결정 0001](decisions/0001-assignment-api.md), 시연용 새 예약과 취소 API는 [결정 0002](decisions/0002-reservation-demo-api.md), 배정표 조회 API와 `/api` 중계는 [결정 0003](decisions/0003-board-api.md), 다시 배정 API는 [결정 0005](decisions/0005-reassignment.md), 판매 중지 API는 [결정 0006](decisions/0006-room-block.md)에서 정했다.
 
 ## 9. 확장
 

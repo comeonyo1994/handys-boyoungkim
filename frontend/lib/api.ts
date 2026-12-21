@@ -100,6 +100,20 @@ export type AssignmentResult = {
   version: number;
 };
 
+/** 판매 중지 때문에 배정이 풀려 미배정이 된 예약. version은 풀면서 올라간 값이다. */
+export type ReleasedReservation = {
+  reservationId: number;
+  guestName: string;
+  checkIn: string;
+  checkOut: string;
+  version: number;
+};
+
+export type CreateRoomBlockResult = {
+  roomBlock: BoardRoomBlock;
+  releasedReservations: ReleasedReservation[];
+};
+
 /** 백엔드 오류 응답 {code, message, current}를 담는다. current는 VERSION_CONFLICT일 때만 있다. */
 export class ApiError extends Error {
   constructor(
@@ -114,6 +128,7 @@ export class ApiError extends Error {
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { cache: "no-store", ...init });
+  if (response.status === 204) return undefined as T;
   if (response.ok) return (await response.json()) as T;
 
   const errorBody = (await response.json().catch(() => null)) as {
@@ -168,4 +183,23 @@ export function applyReassignment(plan: ReassignmentPlan): Promise<AssignmentRes
       reservationVersions: plan.reservationVersions,
     }),
   });
+}
+
+/** 겹치는 배정은 풀리고 응답의 releasedReservations에 담긴다. endDate는 막지 않는 날이다. */
+export function createRoomBlock(
+  roomId: number,
+  startDate: string,
+  endDate: string,
+  reason: string,
+): Promise<CreateRoomBlockResult> {
+  return requestJson<CreateRoomBlockResult>("/api/room-blocks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ roomId, startDate, endDate, reason }),
+  });
+}
+
+/** 이미 시작한 판매 중지는 오늘부터 풀린다. 풀렸던 예약은 원래 호실로 돌아가지 않는다. */
+export function releaseRoomBlock(roomBlockId: number): Promise<void> {
+  return requestJson<void>(`/api/room-blocks/${roomBlockId}`, { method: "DELETE" });
 }
