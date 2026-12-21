@@ -26,24 +26,15 @@ type RoomRowProps = {
   onSelectRoomBlock: (roomBlock: BoardRoomBlock) => void;
 };
 
-/** 첫 열은 호실 정보, 이어서 날짜 열. 막대는 grid-column으로 날짜 열에 놓는다. */
-function RoomRow({
-  room,
-  dates,
-  today,
-  from,
-  to,
-  bars,
-  color,
-  dropCheck,
-  savingReservationIds,
-  highlightedReservationIds,
-  onDragStartReservation,
-  onDragEnd,
-  onDropOnRoom,
-  onSelectRoom,
-  onSelectRoomBlock,
-}: RoomRowProps) {
+/** 막대와 칸을 그리는 데 필요한 값. 줄의 색과 놓기에만 쓰는 값은 뺐다. */
+type RoomRowContentProps = Omit<RoomRowProps, "dropCheck" | "onDropOnRoom">;
+
+/**
+ * 줄의 색(놓을 수 있는지)과 놓기 처리만 맡는다. 끌기를 시작하고 끝낼 때 모든 줄의 색이 바뀌는데,
+ * 그때 이 부분만 다시 그리고 막대와 칸(RoomRowContent)은 다시 그리지 않으려고 나눴다.
+ */
+function RoomRow({ dropCheck, onDropOnRoom, ...contentProps }: RoomRowProps) {
+  const { room } = contentProps;
   // 마우스가 올라간 줄 표시는 이 줄 안에서만 바꿔 다른 줄을 다시 그리지 않는다.
   const [hovered, setHovered] = useState(false);
   const [previousDropCheck, setPreviousDropCheck] = useState(dropCheck);
@@ -77,11 +68,34 @@ function RoomRow({
   if (dropCheck?.status === "blocked") rowClassNames.push(styles.blocked);
   if (acceptedDropCheck && hovered) rowClassNames.push(styles.hovered);
 
+  return (
+    <div className={rowClassNames.join(" ")} {...dropHandlers}>
+      <RoomRowContent {...contentProps} />
+    </div>
+  );
+}
+
+/** 첫 열은 호실 정보, 이어서 날짜 열. 막대는 grid-column으로 날짜 열에 놓는다. */
+const RoomRowContent = memo(function RoomRowContent({
+  room,
+  dates,
+  today,
+  from,
+  to,
+  bars,
+  color,
+  savingReservationIds,
+  highlightedReservationIds,
+  onDragStartReservation,
+  onDragEnd,
+  onSelectRoom,
+  onSelectRoomBlock,
+}: RoomRowContentProps) {
   const startDrag = (assignment: BoardAssignment) =>
     onDragStartReservation(draggedFromAssignment(assignment, room.roomTypeId));
 
   return (
-    <div className={rowClassNames.join(" ")} {...dropHandlers}>
+    <>
       <button
         type="button"
         className={styles.roomCell}
@@ -126,22 +140,20 @@ function RoomRow({
           )
         );
       })}
-    </div>
+    </>
   );
-}
+}, hasSameContentProps);
 
 /** 다시 불러오면 호실과 막대 객체가 새로 만들어지므로 내용으로 비교한다. 저장 중, 강조 표시는 이 줄의 막대만 본다. */
-function hasSameRoomRowProps(previous: RoomRowProps, next: RoomRowProps): boolean {
+function hasSameContentProps(previous: RoomRowContentProps, next: RoomRowContentProps): boolean {
   return (
     previous.dates === next.dates &&
     previous.today === next.today &&
     previous.from === next.from &&
     previous.to === next.to &&
     previous.color === next.color &&
-    previous.dropCheck === next.dropCheck &&
     previous.onDragStartReservation === next.onDragStartReservation &&
     previous.onDragEnd === next.onDragEnd &&
-    previous.onDropOnRoom === next.onDropOnRoom &&
     previous.onSelectRoom === next.onSelectRoom &&
     previous.onSelectRoomBlock === next.onSelectRoomBlock &&
     (previous.room === next.room || JSON.stringify(previous.room) === JSON.stringify(next.room)) &&
@@ -156,5 +168,13 @@ function hasSameRoomRowProps(previous: RoomRowProps, next: RoomRowProps): boolea
   );
 }
 
-// 새로 불러오거나 필터를 바꾸거나 끌기를 시작해도 내용이 같은 줄은 다시 그리지 않는다.
+function hasSameRoomRowProps(previous: RoomRowProps, next: RoomRowProps): boolean {
+  return (
+    previous.dropCheck === next.dropCheck &&
+    previous.onDropOnRoom === next.onDropOnRoom &&
+    hasSameContentProps(previous, next)
+  );
+}
+
+// 새로 불러오거나 필터를 바꿔도 내용이 같은 줄은 다시 그리지 않는다.
 export default memo(RoomRow, hasSameRoomRowProps);
