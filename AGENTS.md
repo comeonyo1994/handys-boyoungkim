@@ -22,6 +22,7 @@
 
 - 전체 실행: `docker compose up --build`. 프론트엔드는 http://localhost:3000, 백엔드는 http://localhost:8080. 처음 뜰 때 시드 데이터가 들어간다.
 - 백엔드 테스트: `cd backend && ./gradlew test`. Testcontainers가 MySQL을 띄우므로 Docker가 켜져 있어야 한다.
+- 프론트엔드 확인: `cd frontend && npm ci && npm run lint && npm run build`
 - 데이터 초기화: `docker compose down -v`. 시드는 오늘 날짜 기준으로 만들어지므로, 날짜가 바뀌면 초기화해서 다시 넣는다.
 
 ## 문서의 역할
