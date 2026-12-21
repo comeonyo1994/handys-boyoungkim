@@ -1,5 +1,5 @@
 import { memo, useState, type DragEvent } from "react";
-import type { BoardAssignment, BoardRoom } from "@/lib/api";
+import type { BoardAssignment, BoardRoom, BoardRoomBlock } from "@/lib/api";
 import { HOUSEKEEPING_LABELS, placeBar, type RoomBars } from "@/lib/board";
 import { dragBlockReason, draggedFromAssignment, type DraggedReservation, type DropCheck } from "@/lib/dragRules";
 import AssignmentBar from "./AssignmentBar";
@@ -22,6 +22,8 @@ type RoomRowProps = {
   onDragStartReservation: (reservation: DraggedReservation) => void;
   onDragEnd: () => void;
   onDropOnRoom: (roomId: number, dropCheck: DropCheck) => void;
+  onSelectRoom: (room: BoardRoom) => void;
+  onSelectRoomBlock: (roomBlock: BoardRoomBlock) => void;
 };
 
 /** 첫 열은 호실 정보, 이어서 날짜 열. 막대는 grid-column으로 날짜 열에 놓는다. */
@@ -39,6 +41,8 @@ function RoomRow({
   onDragStartReservation,
   onDragEnd,
   onDropOnRoom,
+  onSelectRoom,
+  onSelectRoomBlock,
 }: RoomRowProps) {
   // 마우스가 올라간 줄 표시는 이 줄 안에서만 바꿔 다른 줄을 다시 그리지 않는다.
   const [hovered, setHovered] = useState(false);
@@ -78,12 +82,17 @@ function RoomRow({
 
   return (
     <div className={rowClassNames.join(" ")} {...dropHandlers}>
-      <div className={styles.roomCell}>
+      <button
+        type="button"
+        className={styles.roomCell}
+        title={`${room.number}호 판매 중지 등록`}
+        onClick={() => onSelectRoom(room)}
+      >
         <span className={styles.number}>{room.number}</span>
         <span className={`${styles.housekeeping} ${styles[room.housekeepingStatus]}`}>
           {HOUSEKEEPING_LABELS[room.housekeepingStatus]}
         </span>
-      </div>
+      </button>
       {dates.map((date, index) => {
         const classNames = [styles.dayCell];
         if (date < today) classNames.push(styles.past);
@@ -92,7 +101,11 @@ function RoomRow({
       })}
       {bars.roomBlocks.map((roomBlock) => {
         const placement = placeBar(roomBlock.startDate, roomBlock.endDate, from, to);
-        return placement && <RoomBlockBar key={roomBlock.id} roomBlock={roomBlock} placement={placement} />;
+        return (
+          placement && (
+            <RoomBlockBar key={roomBlock.id} roomBlock={roomBlock} placement={placement} onSelect={onSelectRoomBlock} />
+          )
+        );
       })}
       {bars.assignments.map((assignment) => {
         const placement = placeBar(assignment.checkIn, assignment.checkOut, from, to);
@@ -129,6 +142,8 @@ function hasSameRoomRowProps(previous: RoomRowProps, next: RoomRowProps): boolea
     previous.onDragStartReservation === next.onDragStartReservation &&
     previous.onDragEnd === next.onDragEnd &&
     previous.onDropOnRoom === next.onDropOnRoom &&
+    previous.onSelectRoom === next.onSelectRoom &&
+    previous.onSelectRoomBlock === next.onSelectRoomBlock &&
     (previous.room === next.room || JSON.stringify(previous.room) === JSON.stringify(next.room)) &&
     (previous.bars === next.bars || JSON.stringify(previous.bars) === JSON.stringify(next.bars)) &&
     next.bars.assignments.every(

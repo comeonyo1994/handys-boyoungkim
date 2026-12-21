@@ -1,13 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchBoard, type Board, type ReassignmentPlan } from "@/lib/api";
+import {
+  fetchBoard,
+  type Board,
+  type BoardRoom,
+  type BoardRoomBlock,
+  type CreateRoomBlockResult,
+  type ReassignmentPlan,
+} from "@/lib/api";
 import { addDays, buildBoardView, dateRange, EMPTY_ROOM_BARS, formatPeriod, PERIOD_DAYS } from "@/lib/board";
 import { checkDrop, type DraggedReservation, type DropCheck } from "@/lib/dragRules";
 import BoardGrid from "./BoardGrid";
 import ConflictDialog from "./ConflictDialog";
 import Notice from "./Notice";
 import ReassignmentDialog from "./ReassignmentDialog";
+import RoomBlockPanel, { type RoomBlockTarget } from "./RoomBlockPanel";
 import Toolbar from "./Toolbar";
 import UnassignedList from "./UnassignedList";
 import { useAssignmentChanges } from "./useAssignmentChanges";
@@ -35,6 +43,9 @@ export default function BoardPage() {
   const draggingRef = useRef<DraggedReservation | null>(null);
   const [reassignmentOpen, setReassignmentOpen] = useState(false);
   const [reassignmentPlan, setReassignmentPlan] = useState<ReassignmentPlan | null>(null);
+  const [roomBlockTarget, setRoomBlockTarget] = useState<RoomBlockTarget | null>(null);
+  // 판매 중지로 배정이 풀린 예약. 다른 작업을 시작할 때까지 미배정 목록에서 강조한다(screens.md "판매 중지").
+  const [releasedReservationIds, setReleasedReservationIds] = useState<ReadonlySet<number>>(NO_RESERVATION_IDS);
 
   const updateBoard = useCallback((change: (board: Board) => Board) => {
     setResult((previous) => (previous.board ? { ...previous, board: change(previous.board) } : previous));
@@ -127,13 +138,13 @@ export default function BoardPage() {
     if (reservation && reservation.currentRoomId !== null) void saveAssignment(reservation, null);
   }, [endDrag, saveAssignment]);
 
-  // 팝업이 열려 있는 동안 옮길 막대와 새로 배정될 카드를 강조한다.
+  // 다시 배정 팝업이 열려 있는 동안 옮길 막대와 새로 배정될 카드를 강조한다.
   const highlightedReservationIds = useMemo(
     () =>
       reassignmentOpen && reassignmentPlan
         ? new Set(reassignmentPlan.moves.map((move) => move.reservationId))
-        : NO_RESERVATION_IDS,
-    [reassignmentOpen, reassignmentPlan],
+        : releasedReservationIds,
+    [reassignmentOpen, reassignmentPlan, releasedReservationIds],
   );
   const closeReassignment = useCallback(() => {
     setReassignmentOpen(false);
@@ -148,16 +159,47 @@ export default function BoardPage() {
     [closeReassignment, showNotice, refresh],
   );
 
+  // 다시 배정 팝업과 같은 자리에 뜨므로 하나만 연다.
+  const openRoomBlockPanel = useCallback(
+    (target: RoomBlockTarget) => {
+      closeReassignment();
+      setReleasedReservationIds(NO_RESERVATION_IDS);
+      setRoomBlockTarget(target);
+    },
+    [closeReassignment],
+  );
+  const selectRoom = useCallback((room: BoardRoom) => openRoomBlockPanel({ kind: "create", room }), [openRoomBlockPanel]);
+  const selectRoomBlock = useCallback(
+    (roomBlock: BoardRoomBlock) => openRoomBlockPanel({ kind: "detail", roomBlock }),
+    [openRoomBlockPanel],
+  );
+  const closeRoomBlockPanel = useCallback(() => setRoomBlockTarget(null), []);
+  const finishRoomBlockCreate = useCallback(
+    ({ releasedReservations }: CreateRoomBlockResult) => {
+      setRoomBlockTarget(null);
+      setReleasedReservationIds(new Set(releasedReservations.map((reservation) => reservation.reservationId)));
+      const released =
+        releasedReservations.length === 0
+          ? "배정이 풀린 예약은 없습니다."
+          : `배정이 풀린 예약 ${releasedReservations.length}건: ${releasedReservations.map((r) => r.guestName).join(", ")}`;
+      showNotice(`판매 중지를 등록했습니다. ${released}`, "success");
+      refresh();
+    },
+    [showNotice, refresh],
+  );
+  const finishRoomBlockRelease = useCallback(() => {
+    setRoomBlockTarget(null);
+    showNotice("판매 중지를 해제했습니다.", "success");
+    refresh();
+  }, [showNotice, refresh]);
+
   const moveDays = (days: number) => {
     if (shownFrom) setRequest((previous) => ({ ...previous, from: addDays(shownFrom, days) }));
   };
   const selectDate = (date: string) => setRequest((previous) => ({ ...previous, from: date }));
 
-  const roomLabel = (roomId: number | null) => {
-    if (roomId === null) return "미배정";
-    const room = board?.rooms.find((candidate) => candidate.id === roomId);
-    return room ? `${room.number}호` : `호실 ${roomId}`;
-  };
+  const roomNumber = (roomId: number) => board?.rooms.find((room) => room.id === roomId)?.number ?? String(roomId);
+  const roomLabel = (roomId: number | null) => (roomId === null ? "미배정" : `${roomNumber(roomId)}호`);
 
   return (
     <div className={styles.page}>
@@ -174,7 +216,11 @@ export default function BoardPage() {
         onSelectDate={selectDate}
         onChangeRoomType={setRoomTypeId}
         onRefresh={refresh}
-        onOpenReassignment={() => setReassignmentOpen(true)}
+        onOpenReassignment={() => {
+          setRoomBlockTarget(null);
+          setReleasedReservationIds(NO_RESERVATION_IDS);
+          setReassignmentOpen(true);
+        }}
       />
       {notice && <Notice key={notice.id} message={notice.message} tone={notice.tone} onClose={dismissNotice} />}
       {reassignmentOpen && board && board.roomTypes.length > 0 && (
@@ -190,6 +236,20 @@ export default function BoardPage() {
           onOutdated={refresh}
           onError={showNotice}
           onClose={closeReassignment}
+        />
+      )}
+      {roomBlockTarget && board && (
+        <RoomBlockPanel
+          key={roomBlockTarget.kind === "create" ? `room-${roomBlockTarget.room.id}` : `block-${roomBlockTarget.roomBlock.id}`}
+          target={roomBlockTarget}
+          roomNumber={roomNumber(
+            roomBlockTarget.kind === "create" ? roomBlockTarget.room.id : roomBlockTarget.roomBlock.roomId,
+          )}
+          today={board.today}
+          onCreated={finishRoomBlockCreate}
+          onReleased={finishRoomBlockRelease}
+          onConflict={refresh}
+          onClose={closeRoomBlockPanel}
         />
       )}
       {conflict && (
@@ -227,6 +287,8 @@ export default function BoardPage() {
             onDragStartReservation={startDrag}
             onDragEnd={endDrag}
             onDropOnRoom={dropOnRoom}
+            onSelectRoom={selectRoom}
+            onSelectRoomBlock={selectRoomBlock}
           />
         </div>
       ) : (

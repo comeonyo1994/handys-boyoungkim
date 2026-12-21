@@ -32,6 +32,9 @@
 }
 
 .roomBlock {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   border: 1px solid #9ca3af;
   background: repeating-linear-gradient(45deg, #e5e7eb 0 6px, #d1d5db 6px 12px);
   color: #374151;
