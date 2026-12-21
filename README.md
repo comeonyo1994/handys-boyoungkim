@@ -95,7 +95,7 @@ cd ../frontend && npm ci && npm run lint && npm run build
 
 | 문서 | 내용 |
 | --- | --- |
-| [PRD](docs/prd.md) | 문제, 가정, 목표, 범위, 요구사항 |
+| [PRD](docs/prd.md) | 문제, 가정, 목표, 요구사항 |
 | [정책서](docs/policy.md) | 배정 업무 규칙 |
 | [화면 설계서](docs/screens.md) | 화면 구성과 동작 |
 | [테크 스펙](docs/tech-spec.md) | 데이터 모델, 핵심 흐름, API 초안, 주요 결정, 테스트 계획, 미결 사항 |

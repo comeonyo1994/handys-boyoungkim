@@ -14,7 +14,6 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 | 덮어쓰기 | 예약별 버전 비교(낙관적 락)와 충돌 화면 | [5.2](#52-배정-동시-수정은-낙관적-락으로-막는다) |
 | 단편화 | 서버가 다시 배정 안을 계산하고 운영자가 적용 | [5.3](#53-다시-배정은-체크인-순서로-넣고-운영자가-확인한-뒤-적용한다) |
 | 호실 수 감소 | 판매 중지 등록 시 겹치는 배정을 함께 해제 | [5.4](#54-판매-중지-등록-시-겹치는-배정을-같은-트랜잭션에서-해제한다) |
-| 쓸 수 없는 방에 배정 | 배정표 조회 시 경고 계산 (이번 제출에서는 뺌) | 정책서 "청소 점검" |
 
 ## 2. 데이터 모델
 
@@ -102,11 +101,9 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 
 ### 예약 상태 변화
 
-취소, 체크인, 기간 늘리기는 모두 그 예약의 `assignment_version`을 올린다. 운영자가 보고 있던 예약이 이런 이유로 바뀌어도 저장할 때 충돌로 잡히게 하기 위해서다.
+취소는 그 예약의 `assignment_version`을 올린다. 운영자가 보고 있던 예약이 취소돼도 저장할 때 충돌로 잡히게 하기 위해서다.
 
 - 취소: 방 사용 기록을 지운다. 체크인한 예약이나 체크인 날짜가 오늘 이전인 예약이면 거절한다.
-- 체크인: 상태만 바꾼다. 이후 고정 배정으로 계산된다.
-- 기간 늘리기: 늘어난 날짜의 방 사용 기록을 같은 호실로 넣어 본다. 유니크 제약에 걸리면 체크인 전 예약은 배정을 해제하고, 체크인한 예약은 거절한다.
 
 ### 판매 중지 등록
 
@@ -120,14 +117,13 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | `/api/board?from=&to=` | 배정표 조회. `from` 포함, `to` 미포함이고 생략하면 오늘부터 14일, 최대 31일([결정 0003](decisions/0003-board-api.md)). 응답에 객실 타입, 호실과 점검 상태, 기간에 걸친 배정 막대(`pinned`, `version` 포함)와 판매 중지, 미배정 예약, 풀 수 없는 예약(`reservationId`, `reason`). 풀 수 없는 예약은 조회할 때마다 타입별로 다시 배정을 계산해 얻는다([결정 0005](decisions/0005-reassignment.md)). 경고는 R8에서 더한다 |
+| GET | `/api/board?from=&to=` | 배정표 조회. `from` 포함, `to` 미포함이고 생략하면 오늘부터 14일, 최대 31일([결정 0003](decisions/0003-board-api.md)). 응답에 객실 타입, 호실과 점검 상태, 기간에 걸친 배정 막대(`pinned`, `version` 포함)와 판매 중지, 미배정 예약, 풀 수 없는 예약(`reservationId`, `reason`). 풀 수 없는 예약은 조회할 때마다 타입별로 다시 배정을 계산해 얻는다([결정 0005](decisions/0005-reassignment.md)). |
 | PUT | `/api/reservations/{id}/assignment` | 배정 또는 호실 이동. 본문에 `roomId`, `version`. 응답에 `reservationId`, `roomId`, 올라간 `version` |
 | DELETE | `/api/reservations/{id}/assignment?version=` | 배정 해제. 응답은 PUT과 같고 `roomId`가 null |
 | POST | `/api/room-types/{id}/reassignment-plans` | 다시 배정 안 계산. 본문에 `from`, `to`(배정표와 같은 기간 규칙). 응답에 `moves`(`reservationId`, `guestName`, `checkIn`, `checkOut`, `fromRoomId`, `toRoomId`), `unsolvableReservations`(`reason`은 `NOT_ENOUGH_ROOMS` 또는 `PINNED_CONFLICT`), 대상 예약 전부의 `reservationVersions`. 서버에 저장하지 않는다([결정 0005](decisions/0005-reassignment.md)) |
 | POST | `/api/room-types/{id}/reassignments` | 다시 배정 안 적용. 본문에 `moves`(`reservationId`, `toRoomId`)와 안의 `reservationVersions`. 전부 성공하거나 전부 실패. 응답은 옮긴 예약마다 PUT 배정과 같은 형태 |
 | POST | `/api/room-blocks` | 판매 중지 등록(201). 본문에 `roomId`, `startDate`, `endDate`(막지 않는 날), `reason`. 응답에 `roomBlock`과 배정이 풀린 `releasedReservations`(올라간 `version` 포함)([결정 0006](decisions/0006-room-block.md)) |
 | DELETE | `/api/room-blocks/{id}` | 판매 중지 해제(204). 이미 시작했으면 오늘부터 푼다. 풀렸던 예약은 되돌리지 않는다 |
-| PATCH | `/api/rooms/{id}/housekeeping-status` | 청소 점검 상태 변경 |
 
 ### 시연용 API
 
@@ -135,8 +131,6 @@ PRD의 요구사항을 구현하기 위한 설계다. 역할을 셋으로 나눈
 | --- | --- | --- |
 | POST | `/api/reservations` | 새 예약 생성(201). 본문에 `guestName`, `roomTypeId`, `checkIn`, `checkOut`, `requestedRoomId`(선택). 미배정 상태, 버전 0으로 만들어진다. 응답에 예약 필드와 `status`, `version` |
 | POST | `/api/reservations/{id}/cancel` | 취소. 버전을 받지 않는다([결정 0002](decisions/0002-reservation-demo-api.md)). 버전을 올린다. 배정돼 있었으면 방 사용 기록도 지운다. 체크인이 오늘 이전인 예약은 `PAST_DATE`로 거절한다. 응답은 생성과 같다. |
-| POST | `/api/reservations/{id}/check-in` | 체크인. 이후 고정 배정이 된다. |
-| POST | `/api/reservations/{id}/extend` | 기간 늘리기. 요청에 새 체크아웃 날짜 |
 
 ### 오류
 
@@ -248,7 +242,7 @@ PRD의 성공 기준을 아래 테스트로 확인한다.
 
 고치기 전에는 끌기를 시작하고 끝낼 때마다 150줄이 막대까지 모두 다시 그려졌다. 줄의 색만 바뀌는데도 막대 약 1,000개와 칸 약 2,250개를 다시 만들었다. 그래서 줄을 색과 놓기를 맡는 바깥 부분과, 호실 칸·날짜 칸·막대를 맡는 안쪽 부분으로 나눴다. 끌기를 시작하고 끝낼 때는 바깥 부분만 다시 그린다.
 
-정책서의 규칙(고정 배정, 요청 호실, 지난 날짜 수정 금지, 판매 중지 우선과 겹침 거절, 체크인 손님이 있는 기간의 판매 중지 거절, 취소와 기간 늘리기)은 서비스 단위 테스트로 하나씩 확인한다.
+정책서의 규칙(고정 배정, 요청 호실, 지난 날짜 수정 금지, 판매 중지 우선과 겹침 거절, 체크인 손님이 있는 기간의 판매 중지 거절, 취소)은 서비스 단위 테스트로 하나씩 확인한다.
 
 ## 7. 작업 순서
 
@@ -267,8 +261,6 @@ PRD의 성공 기준을 아래 테스트로 확인한다.
 
 시간이 남으면
 
-- [ ] 9. 다른 운영자의 변경 자동 반영 (R9)
-- [ ] 10. 시연 화면, 연장과 체크인
 - [x] 11. 화면 반응성 측정
 
 ## 8. 미결 사항
@@ -277,14 +269,13 @@ PRD의 성공 기준을 아래 테스트로 확인한다.
 
 - 다시 배정 안을 계산한 뒤 적용하기 전에 관련 예약이 바뀐 것을 어떻게 알아낼까. 안에 대상 예약 전부의 버전을 담아 주고받기로 했다([결정 0005](decisions/0005-reassignment.md)).
 - 배정이 깨졌는지 언제 다시 계산할까. 배정표를 조회할 때 타입별로 계산하기로 했다([결정 0005](decisions/0005-reassignment.md)).
-- 다른 운영자의 변경을 30초 안에 반영하는 방법. 폴링, SSE, WebSocket 중 무엇을 쓸지.
 - 호실 150개, 14일 배정표에서 가상 스크롤이 필요한가. 지금 규모에서는 필요 없다고 봤다. 측정해 보니 느린 순간은 끌기를 시작하고 끝낼 때 모든 줄을 다시 그리는 것이었고, 줄의 색만 다시 그리게 고쳐 해결했다(6장 "화면 반응성 측정 결과"). 지점 하나가 수백 실을 넘으면 그때 다시 본다.
 - 드래그 중 놓을 수 있는지를 화면에서 어디까지 미리 판단할까. 규칙과 불러온 배정표 안의 빈자리까지 판단하고 최종 판단은 서버가 하기로 했다([결정 0004](decisions/0004-drag-assignment.md)).
 - API 경로와 요청·응답 필드의 세부 형태. 배정 API와 오류 응답 형식은 [결정 0001](decisions/0001-assignment-api.md), 시연용 새 예약과 취소 API는 [결정 0002](decisions/0002-reservation-demo-api.md), 배정표 조회 API와 `/api` 중계는 [결정 0003](decisions/0003-board-api.md), 다시 배정 API는 [결정 0005](decisions/0005-reassignment.md), 판매 중지 API는 [결정 0006](decisions/0006-room-block.md)에서 정했다.
 
 ## 9. 확장
 
-PRD의 이후 과제를 이 구조에 더하는 방법이다.
+이 구조에 기능을 더하는 방법이다.
 
 - 청소 때문에 방 막기: `occupancy.type`에 `CLEANING`을 추가한다.
 - 노쇼: 기존 배정 해제로 방 사용 기록을 지운다.
